@@ -113,6 +113,9 @@ Responses that depend on the session are never cached by the UI.
   when `Sec-Fetch-Site: same-origin`; otherwise `403`. Astro's own
   `security.checkOrigin` is off: behind a TLS-terminating proxy it compares
   `https://…` with the plain-http request URL and refuses every form.
+- This check is the only CSRF protection of the UI's forms (the UI server
+  always passes the backend's check). It applies to every non-GET route, and
+  the request URL is never built from `X-Forwarded-Host`.
 - Success: `303 See Other` to the result page (POST/redirect/GET) with a
   one-shot flash message (cookie `flash`, `HttpOnly; SameSite=Lax; Path=/;
   Max-Age=60`, set only after a form post – anonymous readers still get no

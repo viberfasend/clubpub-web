@@ -49,6 +49,8 @@ export default defineConfig({
     // plain-http request URL and refuses every form. src/middleware.ts checks
     // the origin against PUBLIC_ORIGIN instead (spec §2.2).
     checkOrigin: false,
+    // Do not set allowedDomains: X-Forwarded-Host must not shape request.url
+    // (invariant 1 in src/lib/origin.ts).
     // Spec: §7.3. Astro adds hashes for its own scripts and styles.
     csp: {
       directives: [

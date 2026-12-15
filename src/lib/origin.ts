@@ -1,5 +1,14 @@
 // Origin check for state-changing requests to the UI server.
 // Spec: §2.2 Forms (UI-AC30)
+//
+// This is the only CSRF protection for the UI's forms: the UI server calls the
+// API with Origin = PUBLIC_ORIGIN, so it always passes the backend's check.
+// Invariants:
+// 1. request.url must come from the Host header only. Never let Astro build
+//    it from X-Forwarded-Host (no wildcard `security.allowedDomains`), or the
+//    "own origin" branch would follow whatever a client sends.
+// 2. The middleware runs this check for every non-GET route, including any
+//    future endpoint that proxies to the API.
 
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
 

@@ -196,3 +196,15 @@ test('UI-AC31 health endpoint answers without the backend', async ({ request }) 
   expect(res.status()).toBe(200);
   expect(await res.text()).toBe('ok');
 });
+
+test('UI-AC30 every non-GET route is checked, X-Forwarded-Host is not trusted', async ({ request }) => {
+  for (const path of ['/', '/termine', '/verein/chor-merzig', '/gibt-es-nicht', '/ui-health']) {
+    const res = await request.post(path, { headers: { origin: 'https://evil.example' }, maxRedirects: 0 });
+    expect(res.status(), path).toBe(403);
+  }
+  const spoofed = await request.post('/folgen', {
+    headers: { origin: 'https://evil.example', 'x-forwarded-host': 'evil.example', 'x-forwarded-proto': 'https' },
+    maxRedirects: 0, form: { account: 'mastodon.example', uri: 'http://localhost/v/chor-merzig' },
+  });
+  expect(spoofed.status()).toBe(403);
+});
