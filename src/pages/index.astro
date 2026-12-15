@@ -4,6 +4,7 @@ import Base from '../layouts/Base.astro';
 import EventCard from '../components/EventCard.astro';
 import ClubCard from '../components/ClubCard.astro';
 import FilterForm from '../components/FilterForm.astro';
+import RegionMap from '../components/RegionMap.astro';
 import Subscribe from '../components/Subscribe.astro';
 import ErrorView from '../components/ErrorView.astro';
 import { api, load, siteData } from '../lib/load';
@@ -12,48 +13,59 @@ const client = api(Astro);
 const [site, events, clubs] = await Promise.all([
   siteData(client),
   load(client.GET('/api/v1/events', { params: { query: { per_page: 6 } } })),
-  load(client.GET('/api/v1/clubs', { params: { query: { per_page: 12 } } })),
+  load(client.GET('/api/v1/clubs', { params: { query: { per_page: 100 } } })),
 ]);
 const error = site.error ?? events.error ?? clubs.error;
 const i = site.instance;
+const t = site.theme;
 ---
 {error || !i || !events.data || !clubs.data ? <ErrorView error={error ?? { status: 500, error: 'internal' }} /> : (
-  <Base site={i.name} description={i.description}>
-    <div class="hero"><div class="wrap">
-      {i.region && <p class="eyebrow">Vereinsleben · {i.region}</p>}
-      <h1>{i.name}</h1>
-      {i.description && <p class="lead">{i.description}</p>}
-      <dl>
-        <div><dt>Vereine</dt><dd>{clubs.data.total}</dd></div>
-        <div><dt>kommende Termine</dt><dd>{events.data.total}</dd></div>
-      </dl>
-      <FilterForm categories={site.categories} />
+  <Base site={i.name} description={i.description} theme={t}>
+    <div class="hero"><div class="wrap intro">
+      <div class="text">
+        <p class="kicker">{i.region ? `Vereinsleben · ${i.region}` : 'Vereinsleben'}</p>
+        <h1>{i.name}</h1>
+        {i.description && <p class="lead">{i.description}</p>}
+        <dl class="board">
+          <div><dt>Vereine</dt><dd>{clubs.data.total}</dd></div>
+          <div><dt>Termine</dt><dd>{events.data.total}</dd></div>
+          <div><dt>Orte</dt><dd>{new Set(clubs.data.items.map((c) => c.address.locality).filter(Boolean)).size}</dd></div>
+        </dl>
+      </div>
+      {t.shape && <RegionMap shape={t.shape} clubs={clubs.data.items} caption={t.copy.mapCaption} />}
     </div></div>
+
+    <div class="wrap search"><FilterForm categories={site.categories} /></div>
 
     <section class="wrap section" aria-labelledby="termine">
       <div class="section-head">
-        <div><p class="eyebrow">Was ist los?</p><h2 id="termine">Die nächsten Termine</h2></div>
+        <div><p class="kicker">Nr. 01 — {t.copy.events}</p><h2 id="termine">Die nächsten Termine</h2></div>
         <a class="btn ghost" href="/termine">Alle Termine</a>
       </div>
       {events.data.items.length
-        ? <ul class="grid">{events.data.items.map((e) => <EventCard event={e} labels={site.labels} zone={site.zone} />)}</ul>
-        : <p class="muted">Zurzeit sind keine Termine eingetragen.</p>}
+        ? <ul class="grid">{events.data.items.map((e) => <EventCard event={e} labels={site.labels} zone={site.zone} theme={t} />)}</ul>
+        : <p class="panel">{t.copy.noEvents}</p>}
     </section>
 
     <section class="wrap" aria-labelledby="vereine">
       <div class="section-head">
-        <div><p class="eyebrow">Wer macht mit?</p><h2 id="vereine">Vereine</h2></div>
+        <div><p class="kicker">Nr. 02 — {t.copy.clubs}</p><h2 id="vereine">Vereine</h2></div>
         <a class="btn ghost" href="/vereine">Alle Vereine</a>
       </div>
-      <ul class="grid">{clubs.data.items.map((c) => <ClubCard club={c} labels={site.labels} />)}</ul>
+      <ul class="grid">{clubs.data.items.slice(0, 12).map((c) => <ClubCard club={c} labels={site.labels} theme={t} />)}</ul>
     </section>
 
     <div class="wrap section"><Subscribe /></div>
   </Base>
 )}
 <style>
-  dl { display: flex; gap: 2.5rem; margin-block: 2rem; }
-  dl div { display: flex; flex-direction: column-reverse; }
-  dt { font-size: 0.8125rem; color: var(--muted); }
-  dd { margin: 0; font: 600 2.5rem/1 var(--display); color: var(--accent); }
+  .intro { display: grid; gap: 2.5rem; align-items: center; }
+  @media (min-width: 62rem) { .intro { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); } }
+  .board { display: flex; gap: 0; margin: 2rem 0 0; border: 2px solid var(--edge); background: var(--card); box-shadow: var(--hard); inline-size: fit-content; }
+  .board div { display: flex; flex-direction: column-reverse; padding: 0.6rem 1.25rem 0.7rem; }
+  .board div + div { border-inline-start: 2px solid var(--edge); }
+  dt { font: 500 0.6875rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  dd { margin: 0; font: 800 2.75rem/1 var(--display); color: var(--rust); }
+  .search { margin-block-start: -2.25rem; position: relative; }
+  .hero { padding-block-end: 4.5rem; }
 </style>

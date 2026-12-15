@@ -1,94 +1,141 @@
-/* Design tokens and base styles. Spec: §7.2, §7.6 */
-@import '@fontsource-variable/inter';
-@import '@fontsource-variable/fraunces';
+/* Visual identity „Vereinsheim“: design tokens and base styles.
+   Spec: §7.2, §7.6, §7.9 */
+@import '@fontsource-variable/big-shoulders-display';
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+@import '@fontsource/ibm-plex-mono/500.css';
 
 :root {
   color-scheme: light dark;
   &:has(> head > meta[name='color-scheme'][content='dark']) { color-scheme: dark; }
   &:has(> head > meta[name='color-scheme'][content='light']) { color-scheme: light; }
 
-  --bg: light-dark(#f7f4ee, #0e1311);
-  --surface: light-dark(#fffdf9, #171e1b);
-  --surface-2: light-dark(#efeade, #1f2925);
-  --text: light-dark(#1b211e, #edeae2);
-  --muted: light-dark(#4f5a53, #b3bcb5);
-  --line: light-dark(#ded7c8, #2e3a34);
-  --field-line: light-dark(#777064, #7d8b83);
-  --accent: light-dark(#14594a, #7fd6bd);
-  --on-accent: light-dark(#ffffff, #06231c);
-  --accent-soft: light-dark(#dcebe4, #183a31);
-  --warm: light-dark(#f2c879, #e2b15a);
-  --danger: light-dark(#9b2c1f, #ff9d8f);
-  --danger-soft: light-dark(#f9e0dc, #47201b);
-  --hero-a: light-dark(#cfe5da, #15352d);
-  --hero-b: light-dark(#f5e3bb, #3a3019);
-  --code-bg: light-dark(#14201c, #090d0b);
+  /* Tagschicht (light) / Nachtschicht (dark) */
+  --paper: light-dark(#efe8db, #12100e);
+  --card: light-dark(#fbf7ef, #1c1815);
+  --card-2: light-dark(#e6ddcc, #26201b);
+  --ink: light-dark(#1b1714, #f0e7d8);
+  --muted: light-dark(#564d45, #b8ab9c);
+  --rule: light-dark(#cfc3ae, #3b322b);
+  --edge: light-dark(#1b1714, #8c7a69);
+  --shadow-ink: light-dark(#1b1714, #000000);
+  --rust: light-dark(#a33c16, #ff7d4a);
+  --on-rust: light-dark(#fff8f0, #1a0b04);
+  --link: light-dark(#1b4a77, #93c4f0);
+  --river: light-dark(#2f6aa0, #4f8fc4);
+  --land: light-dark(#e3d8c4, #201b17);
+  --sign: #f5c400;
+  --on-sign: #111111;
+  --stamp: light-dark(#b0281a, #ff6b57);
+  --code-bg: #15120f;
 
-  --radius: 1.25rem;
-  --radius-s: 0.75rem;
-  --shadow: 0 1px 2px light-dark(#2b21080d, #0006), 0 12px 32px -18px light-dark(#2b210840, #000c);
-  --display: 'Fraunces Variable', Georgia, serif;
-  --body: 'Inter Variable', system-ui, sans-serif;
-  accent-color: var(--accent);
+  --display: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
+  --body: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --hard: 4px 4px 0 var(--shadow-ink);
+  accent-color: var(--rust);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+html { scrollbar-color: var(--muted) var(--paper); }
 body {
   margin: 0; min-block-size: 100dvh; display: flex; flex-direction: column;
-  background: var(--bg); color: var(--text);
-  font: 1.0625rem/1.6 var(--body);
+  color: var(--ink); font: 1.0625rem/1.6 var(--body);
+  background-color: var(--paper);
+  /* Paper grain */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .4 0 0 0 0 .3 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-h1, h2, h3 { font-family: var(--display); line-height: 1.12; font-weight: 600; text-wrap: balance; margin: 0; letter-spacing: -0.015em; }
-h1 { font-size: clamp(2rem, 1.3rem + 3vw, 3.75rem); }
-h2 { font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.125rem); }
-h3 { font-size: 1.25rem; }
+::selection { background: var(--sign); color: var(--on-sign); }
+
+h1, h2, h3 {
+  font-family: var(--display); font-weight: 800; line-height: 0.95; margin: 0;
+  text-transform: uppercase; letter-spacing: 0.005em; text-wrap: balance;
+}
+h1 { font-size: clamp(2.75rem, 1.6rem + 5vw, 5.75rem); }
+h2 { font-size: clamp(2rem, 1.5rem + 2vw, 3rem); }
+h3 { font-size: 1.5rem; line-height: 1.05; }
 p { text-wrap: pretty; }
-a { color: var(--accent); text-underline-offset: 0.2em; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+a { color: var(--link); text-underline-offset: 0.18em; text-decoration-thickness: 0.08em; }
+:focus-visible { outline: 3px solid var(--rust); outline-offset: 3px; }
 main { flex: 1; }
-.wrap { inline-size: min(72rem, 100% - 2rem); margin-inline: auto; }
+code { font-family: var(--mono); font-size: 0.9em; }
+
+.wrap { inline-size: min(74rem, 100% - 2rem); margin-inline: auto; }
 .stack > * + * { margin-block-start: 1rem; }
 .muted { color: var(--muted); }
-.eyebrow { text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.75rem; font-weight: 600; color: var(--accent); margin: 0 0 0.5rem; }
-.section { padding-block: clamp(2.5rem, 5vw, 4.5rem); }
-.section-head { display: flex; align-items: end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-block-end: 1.75rem; }
-.grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); list-style: none; margin: 0; padding: 0; }
-.list { display: grid; gap: 0.75rem; list-style: none; margin: 0; padding: 0; }
-.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(1.25rem, 3vw, 1.75rem); box-shadow: var(--shadow); min-inline-size: 0; }
-.chip { display: inline-flex; align-items: center; padding: 0.15rem 0.65rem; border-radius: 99rem; background: var(--accent-soft); color: var(--text); font-size: 0.75rem; font-weight: 600; }
-.chip.danger { background: var(--danger-soft); color: var(--danger); }
+.section { padding-block: clamp(2.5rem, 6vw, 5rem); }
+
+/* Programme-style section heads: № 01 — WAS IS LOS? */
+.kicker {
+  display: flex; align-items: center; gap: 0.75rem; margin: 0 0 0.75rem;
+  font: 500 0.8125rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--rust);
+}
+.kicker::after { content: ''; flex: 1; max-inline-size: 6rem; border-block-start: 2px solid currentColor; }
+.section-head { display: flex; align-items: end; justify-content: space-between; gap: 1rem 2rem; flex-wrap: wrap; margin-block-end: 2rem; }
+
+.grid { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr)); list-style: none; margin: 0; padding: 0; }
+.list { display: grid; gap: 1.25rem; list-style: none; margin: 0; padding: 0; }
+.cols { display: grid; gap: 2rem; align-items: start; }
+@media (min-width: 60rem) { .cols { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); } }
+
+.panel {
+  background: var(--card); border: 2px solid var(--edge); box-shadow: var(--hard);
+  padding: clamp(1.25rem, 3vw, 1.75rem); min-inline-size: 0;
+}
+.panel h2 { font-size: 1.75rem; }
+
+/* Town sign („Ortsschild“) */
+.sign {
+  display: inline-flex; align-items: center; padding: 0.05rem 0.55rem 0;
+  background: var(--sign); color: var(--on-sign);
+  border: 2px solid var(--sign); border-radius: 0.3rem;
+  box-shadow: inset 0 0 0 1.5px var(--on-sign);
+  font: 800 0.95rem/1.35 var(--display); text-transform: uppercase; letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.tag { display: inline-flex; align-items: center; gap: 0.35rem; font: 500 0.75rem var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.tag .cat-icon { color: var(--cat, var(--rust)); }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
-  min-block-size: 2.75rem; padding: 0.55rem 1.2rem; border-radius: 99rem;
-  border: 1px solid transparent; font: 600 0.9375rem var(--body); cursor: pointer;
-  text-decoration: none; background: var(--accent); color: var(--on-accent);
-  transition: translate 0.2s ease, box-shadow 0.2s ease;
+  min-block-size: 2.75rem; padding: 0.5rem 1.15rem; cursor: pointer; text-decoration: none;
+  font: 800 1.05rem var(--display); text-transform: uppercase; letter-spacing: 0.06em;
+  background: var(--rust); color: var(--on-rust); border: 2px solid var(--edge); box-shadow: 3px 3px 0 var(--shadow-ink);
+  transition: translate 0.12s ease, box-shadow 0.12s ease;
 }
-.btn:hover { translate: 0 -1px; box-shadow: var(--shadow); }
-.btn.ghost { background: transparent; color: var(--text); border-color: var(--field-line); }
-.field { display: grid; gap: 0.35rem; font-size: 0.875rem; font-weight: 600; min-inline-size: 0; }
-.field :is(input, select) {
-  min-block-size: 2.75rem; inline-size: 100%; min-inline-size: 0; padding: 0.5rem 0.8rem; font: 400 1rem var(--body);
-  color: var(--text); background: var(--surface); border: 1px solid var(--field-line); border-radius: var(--radius-s);
-}
-.error { background: var(--danger-soft); color: var(--danger); border-radius: var(--radius-s); padding: 0.75rem 1rem; margin: 0; }
-.prose { max-inline-size: 70ch; overflow-wrap: anywhere; }
-.prose > :first-child { margin-block-start: 0; }
-.prose h1, .prose h2, .prose h3 { margin-block: 1.75em 0.6em; }
-.prose blockquote { margin-inline: 0; padding: 0.25rem 1rem; border-inline-start: 3px solid var(--warm); color: var(--muted); }
+.btn:hover { translate: -1px -1px; box-shadow: 4px 4px 0 var(--shadow-ink); }
+.btn:active { translate: 2px 2px; box-shadow: 1px 1px 0 var(--shadow-ink); }
+.btn.ghost { background: var(--card); color: var(--ink); }
 
-.hero {
-  position: relative; isolation: isolate; border-block-end: 1px solid var(--line);
-  background:
-    radial-gradient(60rem 28rem at 8% -10%, var(--hero-a), transparent 70%),
-    radial-gradient(48rem 24rem at 95% 5%, var(--hero-b), transparent 70%);
-  padding-block: clamp(3rem, 7vw, 6rem) clamp(2.5rem, 5vw, 4rem);
+.field { display: grid; gap: 0.35rem; font: 500 0.75rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; min-inline-size: 0; }
+.field :is(input, select) {
+  min-block-size: 2.75rem; inline-size: 100%; min-inline-size: 0; padding: 0.45rem 0.75rem;
+  font: 400 1rem var(--body); text-transform: none; letter-spacing: 0;
+  color: var(--ink); background: var(--card); border: 2px solid var(--edge); border-radius: 0;
 }
+.error {
+  margin: 0; padding: 0.75rem 1rem; color: var(--stamp); background: var(--card);
+  border: 2px solid var(--stamp); font-weight: 600;
+}
+
+.prose { max-inline-size: 68ch; overflow-wrap: anywhere; }
+.prose > :first-child { margin-block-start: 0; }
+.prose :is(h1, h2, h3) { margin-block: 1.5em 0.5em; }
+.prose h1 { font-size: clamp(2.5rem, 2rem + 3vw, 4rem); }
+.prose h2 { font-size: 1.9rem; }
+.prose blockquote { margin-inline: 0; padding: 0.5rem 1rem; border-inline-start: 4px solid var(--sign); background: var(--card); }
+
+/* Hero band: paper with a rust rule, like a poster header */
+.hero { border-block-end: 2px solid var(--edge); padding-block: clamp(2.5rem, 6vw, 5rem); }
 .hero.small { padding-block: clamp(2rem, 4vw, 3.5rem); }
-.hero p.lead { font-size: clamp(1.05rem, 1rem + 0.5vw, 1.3rem); color: var(--muted); max-inline-size: 58ch; margin: 1rem 0 0; }
-.cols { display: grid; gap: 1.5rem; align-items: start; }
-@media (min-width: 58rem) { .cols { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
+.hero .lead { font-size: clamp(1.1rem, 1rem + 0.5vw, 1.35rem); max-inline-size: 52ch; margin: 1.25rem 0 0; }
+
+/* Rubber stamp */
+.stamp {
+  display: inline-block; padding: 0.1rem 0.6rem; rotate: -6deg;
+  font: 800 1.3rem/1.2 var(--display); text-transform: uppercase; letter-spacing: 0.12em;
+  color: var(--stamp); border: 3px double var(--stamp); border-radius: 0.25rem;
+}
 
 @media (prefers-reduced-motion: no-preference) {
   @view-transition { navigation: auto; }
@@ -96,3 +143,23 @@ main { flex: 1; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+@media (forced-colors: active) {
+  .sign, .btn, .panel { border-color: CanvasText; }
+}
+
+/* Category colours (pennants, pictograms). Dark enough for white initials. */
+[data-cat='sports'] { --cat: #2e6b3c; }
+[data-cat='music'] { --cat: #5a3a8a; }
+[data-cat='culture'] { --cat: #9a2d58; }
+[data-cat='fire_rescue'] { --cat: #b0261b; }
+[data-cat='social'] { --cat: #9a4f00; }
+[data-cat='nature'] { --cat: #3d6a24; }
+[data-cat='heritage'] { --cat: #5e4630; }
+[data-cat='church'] { --cat: #2b4c86; }
+[data-cat='youth_family'] { --cat: #b2470f; }
+[data-cat='education'] { --cat: #1c6a72; }
+[data-cat='hobby'] { --cat: #7a5410; }
+[data-cat='politics'] { --cat: #45507e; }
+[data-cat='other'] { --cat: #5a5752; }
+/* Pictograms on paper: the category colour, lightened on coal. */
+[data-cat] .cat-icon, .cat-icon[data-cat] { color: light-dark(var(--cat), color-mix(in oklab, var(--cat), white 50%)); }

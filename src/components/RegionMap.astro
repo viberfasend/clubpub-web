@@ -1,0 +1,74 @@
+---
+// Region outline with one dot per club. Decorative for assistive technology;
+// the club list is the equivalent. Spec: §7.9, UI-AC28
+import type { components } from '../lib/api/schema';
+import type { RegionShape } from '../lib/region';
+interface Props { shape: RegionShape; clubs: components['schemas']['ClubPublic'][]; caption: string }
+const { shape, clubs, caption } = Astro.props;
+const { width, height } = shape.view;
+const dots = clubs
+  .filter((c) => c.location)
+  .map((c) => {
+    const [x, y] = shape.project(c.location!.lon, c.location!.lat);
+    return { c, x, y, r: 7 + Math.min(c.upcoming_event_count, 6) * 1.6 };
+  });
+// Label each locality once; try right, left, below, above the dot and skip
+// a label that would still collide (estimated glyph box).
+type Box = [number, number, number, number];
+const boxes: Box[] = dots.map(({ x, y, r }) => [x - r, y - r, x + r, y + r]);
+const hit = (a: Box) => a[0] < -10 || a[2] > width + 10 || boxes.some((b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]);
+const seen = new Set<string>();
+const labels: { text: string; x: number; y: number; anchor: string }[] = [];
+for (const { c, x, y, r } of dots) {
+  const text = c.address.locality;
+  if (!text || seen.has(text)) continue;
+  seen.add(text);
+  const w = text.length * 11.5;
+  const tries: [number, number, string, Box][] = [
+    [x + r + 5, y + 7, 'start', [x + r + 3, y - 11, x + r + 7 + w, y + 11]],
+    [x - r - 5, y + 7, 'end', [x - r - 7 - w, y - 11, x - r - 3, y + 11]],
+    [x, y + r + 22, 'middle', [x - w / 2, y + r + 2, x + w / 2, y + r + 26]],
+    [x, y - r - 8, 'middle', [x - w / 2, y - r - 28, x + w / 2, y - r - 4]],
+  ];
+  const free = tries.find(([, , , b]) => !hit(b));
+  if (free) { labels.push({ text, x: free[0], y: free[1], anchor: free[2] }); boxes.push(free[3]); }
+}
+---
+<figure class="region-map">
+  <svg viewBox={`-10 -10 ${width + 20} ${height + 20}`} aria-hidden="true">
+    <defs>
+      <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <line x1="0" y1="0" x2="0" y2="8" class="hatch" />
+      </pattern>
+    </defs>
+    <path class="outline-shadow" d={shape.outline} transform="translate(8 8)" />
+    <path class="outline" d={shape.outline} />
+    <path class="outline-hatch" d={shape.outline} />
+    <path class="river" d={shape.river} />
+    {dots.map(({ c, x, y, r }) => (
+      <a href={new URL(c.url).pathname} tabindex="-1" class="club-dot" data-cat={c.category}>
+        <title>{c.name}</title>
+        <circle cx={x} cy={y} r={r} />
+        <circle cx={x} cy={y} r={3} class="core" />
+      </a>
+    ))}
+    {labels.map(({ text, x, y, anchor }) => (
+      <text x={x} y={y} text-anchor={anchor} class="label">{text}</text>
+    ))}
+  </svg>
+  <figcaption>{caption}</figcaption>
+</figure>
+<style>
+  .region-map { margin: 0; }
+  svg { display: block; inline-size: 100%; block-size: auto; overflow: visible; }
+  .outline { fill: var(--land); stroke: var(--edge); stroke-width: 2.5; stroke-linejoin: round; }
+  .outline-shadow { fill: var(--shadow-ink); }
+  .outline-hatch { fill: url(#hatch); }
+  .hatch { stroke: var(--rule); stroke-width: 1.5; }
+  .river { fill: none; stroke: var(--river); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+  .club-dot circle { fill: var(--rust); fill-opacity: 0.85; stroke: var(--card); stroke-width: 2.5; transition: r 0.2s ease; }
+  .club-dot .core { fill: var(--card); fill-opacity: 1; stroke: none; }
+  .club-dot:hover circle:not(.core) { fill-opacity: 1; stroke: var(--ink); }
+  .label { font: 800 22px var(--display); text-transform: uppercase; letter-spacing: 0.04em; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 5px; stroke-linejoin: round; }
+  figcaption { font: 500 0.75rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); text-align: end; margin-block-start: 0.5rem; }
+</style>

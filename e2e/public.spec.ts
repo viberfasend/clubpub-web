@@ -161,3 +161,11 @@ test('UI-AC25 theme toggle overrides the system and survives reloads', async ({ 
   await page.getByRole('button', { name: /helles Design/ }).click();
   expect(await page.evaluate(() => localStorage.getItem('color-scheme'))).toBeNull();
 });
+
+test('UI-AC28 start page shows the region map with club dots @nojs', async ({ page, request }) => {
+  const clubs = (await (await request.get('http://127.0.0.1:8088/api/v1/clubs')).json()).items as { location: unknown }[];
+  await page.goto('/');
+  const map = page.locator('.region-map');
+  await expect(map.locator('.outline')).toHaveCount(1);
+  await expect(map.locator('.club-dot')).toHaveCount(clubs.filter((c) => c.location).length);
+});

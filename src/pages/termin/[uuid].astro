@@ -7,6 +7,8 @@ import Subscribe from '../../components/Subscribe.astro';
 import ErrorView from '../../components/ErrorView.astro';
 import { api, load, siteData } from '../../lib/load';
 import { dateLine } from '../../lib/format';
+import CategoryIcon from '../../components/CategoryIcon.astro';
+import Place from '../../components/Place.astro';
 
 const client = api(Astro);
 const [site, event] = await Promise.all([
@@ -18,11 +20,11 @@ const e = event.data;
 const a = e?.location.address;
 ---
 {error || !e || !a || !site.instance ? <ErrorView error={error ?? { status: 500, error: 'internal' }} /> : (
-  <Base title={e.name} site={site.instance.name}>
+  <Base title={e.name} site={site.instance.name} theme={site.theme}>
     <div class="hero small"><div class="wrap">
-      <p class="eyebrow">{site.labels[e.category] ?? e.category}</p>
-      {e.status === 'cancelled' && <p class="error status">Dieser Termin wurde abgesagt.</p>}
-      {e.status === 'postponed' && <p class="error status">Dieser Termin wurde verschoben.</p>}
+      <p class="tag" data-cat={e.category}><CategoryIcon slug={e.category} override={site.theme.icons[e.category]} size={18} />{site.labels[e.category] ?? e.category}</p>
+      {e.status === 'cancelled' && <p class="stamp status">Abgesagt</p>}
+      {e.status === 'postponed' && <p class="stamp status">Verschoben</p>}
       <h1>{e.name}</h1>
       <p class="lead">von <a href={new URL(e.club.url).pathname}>{e.club.name}</a></p>
     </div></div>
@@ -32,7 +34,7 @@ const a = e?.location.address;
           <div class="panel"><dt>Wann</dt><dd><time datetime={e.start}>{dateLine(e, site.zone)}</time></dd></div>
           {(e.location.name || a.street || a.locality) && (
             <div class="panel"><dt>Wo{e.location.address_source === 'club' && ' · Ort des Vereins'}</dt>
-              <dd>{e.location.name}{e.location.name && <br />}{a.street}{a.street && <br />}{a.postal_code} {a.locality}</dd></div>
+              <dd><Place name={a.locality} /><br />{e.location.name}{e.location.name && <br />}{a.street}{a.street && <br />}{a.postal_code} {a.locality}</dd></div>
           )}
         </dl>
         <div class="prose" set:html={e.description_html} />
@@ -43,15 +45,16 @@ const a = e?.location.address;
         <Subscribe path={`/v/${e.club.slug}`} title="Alle Termine des Vereins" />
       </div>
     </div>
-    <Fediverse apId={e.ap_id} name={e.club.name} handle={e.club.handle} heading={e.name} html={e.description_html} published={e.published} zone={site.zone} />
+    <Fediverse apId={e.ap_id} name={e.club.name} handle={e.club.handle} heading={e.name} html={e.description_html} published={e.published} zone={site.zone} category={e.category} />
   </Base>
 )}
 <style>
-  .status { display: inline-block; margin-block-end: 1rem; font-weight: 600; }
+  .status { margin-block: 0.5rem 1.25rem; }
+  .tag { margin: 0 0 0.75rem; }
   .main, .side { display: grid; gap: 1.25rem; min-inline-size: 0; }
   .side { gap: 1rem; }
   .facts { display: grid; gap: 0.75rem; margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); }
-  dt { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
-  dd { margin: 0.35rem 0 0; font-weight: 500; }
+  dt { font: 500 0.6875rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  dd { margin: 0.5rem 0 0; font-weight: 600; line-height: 1.7; }
   .counts { font-size: 0.875rem; margin: 0; }
 </style>

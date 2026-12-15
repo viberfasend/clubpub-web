@@ -8,6 +8,8 @@ import Subscribe from '../../components/Subscribe.astro';
 import ErrorView from '../../components/ErrorView.astro';
 import { api, load, siteData } from '../../lib/load';
 import { instantDay } from '../../lib/format';
+import Pennant from '../../components/Pennant.astro';
+import Place from '../../components/Place.astro';
 
 const client = api(Astro);
 const path = { slug: Astro.params.slug! };
@@ -22,22 +24,26 @@ const c = club.data;
 const website = c?.website && /^https:\/\//.test(c.website) ? c.website : null;
 ---
 {error || !c || !site.instance || !events.data || !notes.data ? <ErrorView error={error ?? { status: 500, error: 'internal' }} /> : (
-  <Base title={c.name} site={site.instance.name}>
-    <div class="hero small"><div class="wrap">
-      <p class="eyebrow">{site.labels[c.category] ?? c.category}</p>
+  <Base title={c.name} site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap club-head">
+      <Pennant name={c.name} category={c.category} size="l" />
+      <div>
+      <p class="kicker">{site.labels[c.category] ?? c.category}</p>
       <h1>{c.name}</h1>
+      <p class="place"><Place name={c.address.locality} /></p>
       <div class="lead-html" set:html={c.summary_html} />
       <p class="handle">
         <code>{c.handle}</code>
         <button type="button" class="btn ghost" data-copy={c.handle} hidden>Kopieren</button><span role="status"></span>
       </p>
+      </div>
     </div></div>
     <div class="wrap section cols">
       <div class="main">
         <section aria-labelledby="termine">
           <h2 id="termine">Kommende Termine</h2>
           {events.data.items.length
-            ? <ul class="list">{events.data.items.map((e) => <EventCard event={e} labels={site.labels} zone={site.zone} showClub={false} />)}</ul>
+            ? <ul class="list">{events.data.items.map((e) => <EventCard event={e} labels={site.labels} zone={site.zone} showClub={false} theme={site.theme} />)}</ul>
             : <p class="muted">Zurzeit sind keine Termine eingetragen.</p>}
         </section>
         <section aria-labelledby="mitteilungen">
@@ -66,19 +72,22 @@ const website = c?.website && /^https:\/\//.test(c.website) ? c.website : null;
         </section>
       </div>
     </div>
-    <Fediverse apId={c.ap_id} name={c.name} handle={c.handle} html={c.summary_html} published={c.created_at} zone={site.zone} />
+    <Fediverse apId={c.ap_id} name={c.name} handle={c.handle} html={c.summary_html} published={c.created_at} zone={site.zone} category={c.category} />
   </Base>
 )}
 <style>
-  .lead-html { font-size: 1.15rem; color: var(--muted); max-inline-size: 58ch; }
+  .club-head { display: flex; gap: 1.5rem 2rem; align-items: start; }
+  .club-head > div { min-inline-size: 0; }
+  .place { margin: 1rem 0 0; }
+  .lead-html { font-size: 1.15rem; max-inline-size: 58ch; }
   .handle { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-block-end: 0; }
-  .handle code { background: var(--surface); border: 1px solid var(--line); border-radius: 99rem; padding: 0.55rem 1rem; font-size: 0.875rem; overflow-wrap: anywhere; min-inline-size: 0; }
+  .handle code { background: var(--card); border: 2px solid var(--edge); padding: 0.55rem 1rem; font-size: 0.875rem; overflow-wrap: anywhere; min-inline-size: 0; }
   .main, .side { display: grid; gap: 2rem; min-inline-size: 0; }
   .side { gap: 1rem; }
   section h2 { margin-block-end: 1rem; }
-  .side h2 { font-size: 1.35rem; }
+  
   .note a { font-size: 0.875rem; }
   dl { margin: 0; display: grid; gap: 0.15rem; }
-  dt { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-block-start: 0.75rem; }
+  dt { font: 500 0.6875rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-block-start: 0.9rem; }
   dd { margin: 0; overflow-wrap: anywhere; }
 </style>

@@ -20,9 +20,9 @@ const fatal = site.error ?? (invalid ? undefined : clubs.error);
 if (invalid) Astro.response.status = 400;
 ---
 {fatal || !site.instance ? <ErrorView error={fatal ?? { status: 500, error: 'internal' }} /> : (
-  <Base title="Vereine" site={site.instance.name}>
+  <Base title="Vereine" site={site.instance.name} theme={site.theme}>
     <div class="hero small"><div class="wrap stack">
-      <p class="eyebrow">Wer macht mit?</p>
+      <p class="kicker">{site.theme.copy.clubs}</p>
       <h1>Vereine</h1>
       <FilterForm categories={site.categories} values={query} action="/vereine" dates={false} button="Vereine finden" />
       {invalid && <p class="error" role="alert">{errorMessage(invalid)}</p>}
@@ -30,7 +30,7 @@ if (invalid) Astro.response.status = 400;
     <div class="wrap section">
       {clubs.data && (clubs.data.items.length
         ? <>
-            <ul class="grid">{clubs.data.items.map((c) => <ClubCard club={c} labels={site.labels} />)}</ul>
+            <ul class="grid">{clubs.data.items.map((c) => <ClubCard club={c} labels={site.labels} theme={site.theme} />)}</ul>
             <Pagination page={clubs.data.page} perPage={clubs.data.per_page} total={clubs.data.total} query={query} />
           </>
         : <p class="panel">Keine Vereine gefunden. <a href="/vereine">Filter zurücksetzen</a></p>)}

@@ -1,36 +1,63 @@
 ---
-// Spec: §6 EventCard
+// Event as a ticket with a perforated date stub. Spec: §6 EventCard, §7.9
 import type { components } from '../lib/api/schema';
+import type { RegionTheme } from '../lib/region';
 import { badge, dateLine } from '../lib/format';
-interface Props { event: components['schemas']['EventPublic']; labels: Record<string, string>; zone: string; showClub?: boolean }
-const { event: e, labels, zone, showClub = true } = Astro.props;
+import CategoryIcon from './CategoryIcon.astro';
+import Place from './Place.astro';
+interface Props { event: components['schemas']['EventPublic']; labels: Record<string, string>; zone: string; theme: RegionTheme; showClub?: boolean }
+const { event: e, labels, zone, theme, showClub = true } = Astro.props;
 const b = badge(e.start_local);
-const place = e.location.name ?? e.location.address.locality;
+const status = e.status === 'cancelled' ? 'Abgesagt' : e.status === 'postponed' ? 'Verschoben' : null;
 ---
-<li class="event-card">
-  <div class="date" aria-hidden="true"><span>{b.weekday}</span><strong>{b.day}</strong><span>{b.month}</span></div>
-  <div class="body">
-    <h3><a href={new URL(e.url).pathname}>{e.name}</a></h3>
-    <p><time datetime={e.start}>{dateLine(e, zone)}</time>{place && ` · ${place}`}</p>
-    {showClub && <p class="event-club">{e.club.name}</p>}
-    <p class="chips">
-      <span class="chip">{labels[e.category] ?? e.category}</span>
-      {e.status === 'cancelled' && <span class="chip danger">Abgesagt</span>}
-      {e.status === 'postponed' && <span class="chip danger">Verschoben</span>}
-    </p>
+<li class="event-card" data-cat={e.category}>
+  <div class="ticket">
+    <div class="stub" aria-hidden="true">
+      <span class="wd">{b.weekday}</span><strong>{b.day}</strong><span class="mo">{b.month}</span>
+    </div>
+    <div class="body">
+      <p class="tag"><CategoryIcon slug={e.category} override={theme.icons[e.category]} size={16} />{labels[e.category] ?? e.category}</p>
+      <h3><a href={new URL(e.url).pathname}>{e.name}</a></h3>
+      <p class="when"><time datetime={e.start}>{dateLine(e, zone)}</time></p>
+      <p class="where">
+        <Place name={e.location.address.locality} />
+        {e.location.name && <span>{e.location.name}</span>}
+      </p>
+      {showClub && <p class="event-club">{e.club.name}</p>}
+    </div>
+    {status && <p class="stamp">{status}</p>}
   </div>
 </li>
 <style>
-  .event-card { position: relative; display: flex; gap: 1rem; align-items: start; padding: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); transition: translate 0.2s ease, border-color 0.2s ease; }
-  .event-card:hover { translate: 0 -2px; border-color: var(--accent); }
-  .event-card:has(a:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .date { flex: none; inline-size: 4.25rem; display: grid; justify-items: center; padding: 0.6rem 0.25rem; border-radius: var(--radius-s); background: var(--accent-soft); line-height: 1.1; }
-  .date strong { font: 600 1.85rem var(--display); font-variant-numeric: lining-nums; }
-  .date span { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
-  .body { min-inline-size: 0; display: grid; gap: 0.2rem; }
-  .body p { margin: 0; font-size: 0.875rem; color: var(--muted); }
-  h3 { font-size: 1.15rem; }
-  h3 a { color: var(--text); text-decoration: none; outline: none; }
-  h3 a::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius); }
-  .body .chips { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-block-start: 0.35rem; }
+  .event-card { filter: drop-shadow(4px 4px 0 var(--shadow-ink)); transition: translate 0.15s ease, filter 0.15s ease; }
+  .event-card:hover { translate: -2px -2px; filter: drop-shadow(6px 6px 0 var(--shadow-ink)); }
+  .ticket {
+    --stub: 5.5rem; --notch: 0.7rem;
+    position: relative; display: grid; grid-template-columns: var(--stub) minmax(0, 1fr); block-size: 100%;
+    background: var(--card);
+    /* Notches at the perforation, top and bottom */
+    mask:
+      radial-gradient(circle at var(--stub) 0, #0000 var(--notch), #000 calc(var(--notch) + 0.5px)) top / 100% 51% no-repeat,
+      radial-gradient(circle at var(--stub) 100%, #0000 var(--notch), #000 calc(var(--notch) + 0.5px)) bottom / 100% 51% no-repeat;
+  }
+  .event-card:has(a:focus-visible) .ticket { outline: 3px solid var(--rust); outline-offset: -3px; }
+  .stub {
+    display: grid; align-content: center; justify-items: center; gap: 0.1rem; padding: 1rem 0.25rem;
+    background: var(--rust); color: var(--on-rust); text-transform: uppercase;
+  }
+  .stub strong { font: 800 2.9rem/0.9 var(--display); }
+  .stub span { font: 500 0.75rem var(--mono); letter-spacing: 0.1em; }
+  .body {
+    display: grid; align-content: start; gap: 0.35rem; padding: 1rem 1.1rem 1.15rem 1.3rem; min-inline-size: 0;
+    border-inline-start: 2px dashed var(--rule);
+  }
+  .body p { margin: 0; }
+  h3 { font-size: 1.6rem; }
+  h3 a { color: var(--ink); text-decoration: none; outline: none; }
+  h3 a::after { content: ''; position: absolute; inset: 0; }
+  .when { font-size: 0.9375rem; }
+  .where { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.9375rem; color: var(--muted); margin-block-start: 0.2rem !important; }
+  .event-club { font-size: 0.875rem; color: var(--muted); }
+  .stamp { position: absolute; inset-block-start: 0.9rem; inset-inline-end: 0.9rem; margin: 0; background: var(--card); }
+  .event-card:has(.stamp) h3 { text-decoration: line-through; text-decoration-color: var(--stamp); text-decoration-thickness: 3px; }
 </style>

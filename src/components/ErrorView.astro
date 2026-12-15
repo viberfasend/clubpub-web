@@ -16,11 +16,18 @@ const [title, text] = views[status] ?? ['Da ist etwas schiefgelaufen', errorMess
 Astro.response.status = status;
 ---
 <Base title={title} site={site}>
-  <div class="hero"><div class="wrap">
-    <p class="eyebrow">Fehler {status}</p>
-    <h1>{title}</h1>
-    <p class="lead">{text}</p>
-    <p><a class="btn" href="/">Zur Startseite</a></p>
+  <div class="hero"><div class="wrap err">
+    <p class="code" aria-hidden="true">{status}</p>
+    <div>
+      <p class="kicker">Fehler {status}</p>
+      <h1>{title}</h1>
+      <p class="lead">{text}</p>
+      <p><a class="btn" href="/">Zur Startseite</a></p>
+    </div>
   </div></div>
 </Base>
-<style>p:last-child { margin-block-start: 2rem; }</style>
+<style>
+  .err { display: flex; gap: 2rem 4rem; align-items: center; flex-wrap: wrap; }
+  .code { margin: 0; font: 800 clamp(6rem, 20vw, 14rem)/0.8 var(--display); color: transparent; -webkit-text-stroke: 3px var(--rust); }
+  p:last-child { margin-block-start: 2rem; }
+</style>

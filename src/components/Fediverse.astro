@@ -3,61 +3,68 @@
 import { backendFor } from '../lib/api';
 import { highlightJson } from '../lib/fediverse';
 import { instantDay } from '../lib/format';
-interface Props { apId: string; name: string; handle: string; html: string; published: string; zone: string; heading?: string }
-const { apId, name, handle, html, published, zone, heading } = Astro.props;
+import Pennant from './Pennant.astro';
+interface Props { apId: string; name: string; handle: string; html: string; published: string; zone: string; category: string; heading?: string }
+const { apId, name, handle, html, published, zone, category, heading } = Astro.props;
+const path = new URL(apId).pathname;
 let as2: unknown = null;
 try {
-  const res = await backendFor(Astro).raw(new URL(apId).pathname, { headers: { accept: 'application/activity+json' } });
+  const res = await backendFor(Astro).raw(path, { headers: { accept: 'application/activity+json' } });
   if (res.ok) as2 = await res.json();
 } catch { /* panel is optional */ }
 ---
 {as2 !== null && (
-  <section class="fedi wrap section" aria-labelledby="fedi-h">
-    <p class="eyebrow">Hinter den Kulissen</p>
-    <h2 id="fedi-h">So sieht das im Fediverse aus</h2>
-    <div class="split">
-      <article class="fedi-preview panel" aria-label="Vorschau als Beitrag">
-        <div class="who">
-          <span class="avatar" aria-hidden="true">{name.match(/\p{L}/u)?.[0]}</span>
-          <div><strong>{name}</strong><span>{handle}</span></div>
-          <span class="when">{instantDay(published, zone)}</span>
+  <section class="fedi" aria-labelledby="fedi-h">
+    <div class="wrap section">
+      <p class="kicker">Hinter den Kulissen</p>
+      <h2 id="fedi-h">So sieht das im Fediverse aus</h2>
+      <p class="intro">Jeder Verein hier ist ein eigenes Konto im Fediverse. Wer bei Mastodon & Co. folgt, bekommt jeden neuen Termin direkt in die Timeline – links so, wie er dort erscheint, rechts das, was die Server untereinander austauschen.</p>
+      <div class="split">
+        <article class="fedi-preview" aria-label="Vorschau als Beitrag">
+          <div class="who">
+            <Pennant name={name} category={category} size="s" />
+            <div><strong>{name}</strong><span>{handle}</span></div>
+            <span class="when">{instantDay(published, zone)}</span>
+          </div>
+          {heading && <p class="title">{heading}</p>}
+          <div class="content" set:html={html} />
+          <div class="actions" aria-hidden="true"><span>↩ Antworten</span><span>⇄ Teilen</span><span>☆ Favorit</span></div>
+        </article>
+        <div class="json">
+          <p class="req"><span>GET</span> <code>{apId}</code><br /><span>Accept:</span> <code>application/activity+json</code></p>
+          <p class="copy"><button type="button" class="btn ghost" data-copy={apId} hidden>Adresse kopieren</button><span role="status"></span></p>
+          <details>
+            <summary>Antwort ansehen (ActivityStreams-JSON)</summary>
+            <pre tabindex="0" lang="en"><code set:html={highlightJson(as2)} /></pre>
+          </details>
         </div>
-        {heading && <p class="title">{heading}</p>}
-        <div class="content" set:html={html} />
-        <div class="actions" aria-hidden="true"><span>↩ Antworten</span><span>⇄ Teilen</span><span>☆ Favorit</span></div>
-      </article>
-      <div class="json">
-        <p class="muted">Genau dieses Objekt bekommen andere Server, wenn sie die Adresse abrufen:</p>
-        <code class="id">{apId}</code>
-        <p class="copy"><button type="button" class="btn ghost" data-copy={apId} hidden>Adresse kopieren</button><span role="status"></span></p>
-        <details>
-          <summary>ActivityStreams-JSON ansehen</summary>
-          <pre tabindex="0" lang="en"><code set:html={highlightJson(as2)} /></pre>
-        </details>
       </div>
     </div>
   </section>
 )}
 <style>
-  .split { display: grid; gap: 1.5rem; margin-block-start: 1.75rem; align-items: start; }
-  @media (min-width: 58rem) { .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); } }
-  .who { display: flex; gap: 0.75rem; align-items: center; }
+  .fedi { background: var(--card-2); border-block: 2px solid var(--edge); margin-block-start: 2rem; }
+  .intro { max-inline-size: 62ch; margin: 1rem 0 0; }
+  .split { display: grid; gap: 2rem; margin-block-start: 2rem; align-items: start; }
+  @media (min-width: 60rem) { .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); } }
+  .fedi-preview { background: var(--card); border: 2px solid var(--edge); box-shadow: var(--hard); padding: 1.25rem; border-radius: 0.75rem; }
+  .who { display: flex; gap: 0.8rem; align-items: start; }
   .who div { display: grid; line-height: 1.3; min-inline-size: 0; overflow-wrap: anywhere; }
-  .who div span, .when { font-size: 0.8125rem; color: var(--muted); }
+  .who div span, .when { font: 500 0.75rem var(--mono); color: var(--muted); }
   .when { margin-inline-start: auto; text-align: end; }
-  .avatar { flex: none; inline-size: 2.75rem; aspect-ratio: 1; display: grid; place-items: center; border-radius: 0.85rem; background: linear-gradient(135deg, var(--hero-a), var(--hero-b)); font: 600 1.35rem var(--display); }
-  .title { font-weight: 600; margin-block-end: 0; }
-  .content { margin-block: 1rem; overflow-wrap: anywhere; }
-  .actions { display: flex; gap: 1.25rem; flex-wrap: wrap; padding-block-start: 0.75rem; border-block-start: 1px solid var(--line); font-size: 0.8125rem; color: var(--muted); }
-  .json { min-inline-size: 0; }
-  .json > p:first-child { margin-block-start: 0; }
-  .id { display: block; font-size: 0.8125rem; overflow-wrap: anywhere; }
-  .copy { display: flex; align-items: center; gap: 0.75rem; }
-  details { background: var(--code-bg); color: #d7e0da; border-radius: var(--radius); border: 1px solid var(--line); }
-  summary { cursor: pointer; padding: 0.9rem 1.25rem; font-weight: 600; }
-  pre { margin: 0; padding: 0 1.25rem 1.25rem; max-block-size: 28rem; overflow: auto; font-size: 0.8125rem; line-height: 1.55; }
-  pre :global(.j-key) { color: #7fd6bd; }
+  .title { font-weight: 700; margin-block: 1rem 0; }
+  .content { margin-block: 0.75rem 1rem; overflow-wrap: anywhere; }
+  .actions { display: flex; gap: 1.25rem; flex-wrap: wrap; padding-block-start: 0.75rem; border-block-start: 1px solid var(--rule); font: 500 0.75rem var(--mono); color: var(--muted); }
+  .json { min-inline-size: 0; display: grid; gap: 1rem; }
+  .req { margin: 0; padding: 0.9rem 1rem; background: var(--code-bg); color: #e9e0d2; border: 2px solid var(--edge); font: 500 0.8125rem/1.7 var(--mono); overflow-wrap: anywhere; }
+  .req span { color: #f5c400; }
+  .req code { font-size: inherit; }
+  .copy { display: flex; align-items: center; gap: 0.75rem; margin: 0; }
+  details { background: var(--code-bg); color: #e3dbcf; border: 2px solid var(--edge); box-shadow: var(--hard); }
+  summary { cursor: pointer; padding: 0.9rem 1.1rem; font: 800 1.1rem var(--display); text-transform: uppercase; letter-spacing: 0.05em; color: #f5c400; }
+  pre { margin: 0; padding: 0 1.1rem 1.1rem; max-block-size: 28rem; overflow: auto; font: 500 0.8125rem/1.6 var(--mono); }
+  pre :global(.j-key) { color: #8fd0e8; }
   pre :global(.j-str) { color: #f2c879; }
-  pre :global(.j-num) { color: #ff9d8f; }
-  pre :global(.j-lit) { color: #a9bfff; }
+  pre :global(.j-num) { color: #ff9a76; }
+  pre :global(.j-lit) { color: #c3a6ff; }
 </style>

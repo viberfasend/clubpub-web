@@ -1,10 +1,12 @@
 ---
-// Spec: §6 Layout, §5.14 footer, §7.2, §7.6
+// Spec: §6 Layout, §5.14 footer, §7.2, §7.6, §7.9
 import '../styles/global.css';
 import { config } from '../lib/env';
+import type { RegionTheme } from '../lib/region';
+import CategoryIcon from '../components/CategoryIcon.astro';
 
-interface Props { title?: string; description?: string; site: string }
-const { title, description, site } = Astro.props;
+interface Props { title?: string; description?: string; site: string; theme?: RegionTheme }
+const { title, description, site, theme } = Astro.props;
 const nav = [['/termine', 'Termine'], ['/vereine', 'Vereine']] as const;
 ---
 <!doctype html>
@@ -23,10 +25,7 @@ const nav = [['/termine', 'Termine'], ['/vereine', 'Vereine']] as const;
     <header>
       <div class="wrap bar">
         <a class="brand" href="/">
-          <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
-            <path d="M9 10 23 9 17 24Z" fill="none" stroke="currentColor" stroke-width="2" />
-            <circle cx="9" cy="10" r="5" fill="currentColor" /><circle cx="23" cy="9" r="4" fill="currentColor" opacity=".7" /><circle cx="17" cy="24" r="5.5" fill="currentColor" opacity=".85" />
-          </svg>
+          <svg viewBox="0 0 28 36" width="22" height="28" aria-hidden="true"><path d="M0 0h28v26l-14 10L0 26z" fill="currentColor" /><path d="M7 9h14M7 15h9" stroke="var(--paper)" stroke-width="3" /></svg>
           <span>{site}</span>
         </a>
         <nav aria-label="Hauptnavigation">
@@ -40,7 +39,10 @@ const nav = [['/termine', 'Termine'], ['/vereine', 'Vereine']] as const;
     <main id="inhalt" tabindex="-1"><slot /></main>
     <footer>
       <div class="wrap foot">
-        <p>Betrieben mit ClubPub. Vereine, Termine und Mitteilungen – offen im Fediverse.</p>
+        <div class="sig">
+          {theme?.copy.greeting && <p class="greet"><CategoryIcon slug="heritage" override={theme.icons.heritage} size={28} />{theme.copy.greeting}</p>}
+          <p>Betrieben mit ClubPub – Vereine, Termine und Mitteilungen, offen im Fediverse. Kein Tracking.</p>
+        </div>
         <nav aria-label="Rechtliches">
           <a href="/impressum">Impressum</a>
           <a href="/datenschutz">Datenschutz</a>
@@ -56,8 +58,8 @@ const nav = [['/termine', 'Termine'], ['/vereine', 'Vereine']] as const;
       const rendered = () => (meta.content === 'light dark' ? (system.matches ? 'dark' : 'light') : meta.content);
       const paint = () => {
         const dark = rendered() === 'dark';
-        button.textContent = dark ? '☀' : '☾';
-        button.setAttribute('aria-label', dark ? 'Auf helles Design umschalten' : 'Auf dunkles Design umschalten');
+        button.textContent = dark ? 'Tagschicht' : 'Nachtschicht';
+        button.setAttribute('aria-label', dark ? 'Tagschicht: auf helles Design umschalten' : 'Nachtschicht: auf dunkles Design umschalten');
       };
       button.addEventListener('click', () => {
         const target = rendered() === 'dark' ? 'light' : 'dark';
@@ -76,7 +78,6 @@ const nav = [['/termine', 'Termine'], ['/vereine', 'Vereine']] as const;
       paint();
       button.hidden = false;
 
-      // Copy buttons (enhancement; hidden without JS).
       for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-copy]')) {
         const tip = b.nextElementSibling!;
         let timer = 0;
@@ -94,22 +95,24 @@ const nav = [['/termine', 'Termine'], ['/vereine', 'Vereine']] as const;
 </html>
 
 <style>
-  .skip { position: absolute; inset-inline-start: 1rem; inset-block-start: -10rem; z-index: 10; background: var(--surface); padding: 0.6rem 1rem; border-radius: var(--radius-s); }
+  .skip { position: absolute; inset-inline-start: 1rem; inset-block-start: -10rem; z-index: 10; background: var(--sign); color: var(--on-sign); padding: 0.6rem 1rem; border: 2px solid var(--on-sign); }
   .skip:focus { inset-block-start: 0.75rem; }
   main:focus { outline: none; }
-  header { border-block-end: 1px solid var(--line); background: var(--surface); }
-  .bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; padding-block: 0.75rem; }
-  .brand { display: flex; align-items: center; gap: 0.65rem; color: var(--text); text-decoration: none; font: 600 1.15rem var(--display); }
-  .brand svg { color: var(--accent); flex: none; }
-  nav { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
-  header nav a { padding: 0.55rem 0.9rem; border-radius: 99rem; color: var(--text); text-decoration: none; font-weight: 500; }
-  header nav a:hover { background: var(--surface-2); }
-  header nav a[aria-current] { background: var(--accent-soft); }
-  #theme { inline-size: 2.75rem; block-size: 2.75rem; border-radius: 99rem; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 1.2rem; cursor: pointer; }
+  header { border-block-end: 2px solid var(--edge); background: var(--card); }
+  header::before { content: ''; display: block; block-size: 6px; background: repeating-linear-gradient(-45deg, var(--rust) 0 10px, var(--ink) 10px 20px); }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; padding-block: 0.6rem; }
+  .brand { display: flex; align-items: center; gap: 0.7rem; color: var(--ink); text-decoration: none; font: 800 1.45rem/1 var(--display); text-transform: uppercase; letter-spacing: 0.02em; }
+  .brand svg { color: var(--rust); flex: none; }
+  nav { display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
+  header nav a { padding: 0.5rem 0.8rem; color: var(--ink); text-decoration: none; font: 800 1.1rem var(--display); text-transform: uppercase; letter-spacing: 0.06em; border-block-end: 3px solid transparent; }
+  header nav a:hover { border-color: var(--rule); }
+  header nav a[aria-current] { border-color: var(--rust); }
+  #theme { margin-inline-start: 0.5rem; min-block-size: 2.5rem; padding: 0.3rem 0.75rem; border: 2px solid var(--edge); background: var(--paper); color: var(--ink); font: 500 0.75rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
   #theme[hidden] { display: none; }
-  footer { border-block-start: 1px solid var(--line); background: var(--surface); font-size: 0.875rem; color: var(--muted); }
-  .foot { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem 2rem; flex-wrap: wrap; padding-block: 1.25rem; }
-  .foot p { margin: 0; }
-  .foot nav { gap: 0.25rem 1.25rem; }
-  .foot a { padding-block: 0.4rem; }
+  footer { margin-block-start: 3rem; background: #1b1714; color: #e9e0d2; border-block-start: 6px solid var(--rust); }
+  .foot { display: flex; justify-content: space-between; align-items: end; gap: 1.5rem 3rem; flex-wrap: wrap; padding-block: 2rem 2.5rem; font-size: 0.9375rem; }
+  .sig p { margin: 0; max-inline-size: 46ch; }
+  .greet { display: flex; align-items: center; gap: 0.6rem; margin-block-end: 0.5rem !important; font: 800 2rem var(--display); text-transform: uppercase; color: #f5c400; }
+  .foot nav { gap: 0.25rem 1.5rem; }
+  .foot a { color: #e9e0d2; padding-block: 0.4rem; }
 </style>

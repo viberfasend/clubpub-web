@@ -1,0 +1,6 @@
+---
+// Town sign for a locality. Spec: §7.9
+interface Props { name?: string | null }
+const { name } = Astro.props;
+---
+{name && <span class="sign">{name}</span>}

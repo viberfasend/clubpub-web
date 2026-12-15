@@ -12,4 +12,7 @@ const href = (p: number) => `?${new URLSearchParams({ ...query, page: String(p) 
     {page < pages && <a class="btn ghost" rel="next" href={href(page + 1)}>Weiter →</a>}
   </nav>
 )}
-<style>nav { display: flex; gap: 1rem; align-items: center; justify-content: center; margin-block-start: 2rem; }</style>
+<style>
+  nav { display: flex; gap: 1rem; align-items: center; justify-content: center; margin-block-start: 2.5rem; }
+  span { font: 500 0.8125rem var(--mono); text-transform: uppercase; }
+</style>

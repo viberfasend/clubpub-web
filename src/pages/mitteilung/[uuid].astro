@@ -16,9 +16,9 @@ const error = note.error ?? site.error;
 const n = note.data;
 ---
 {error || !n || !site.instance ? <ErrorView error={error ?? { status: 500, error: 'internal' }} /> : (
-  <Base title={`Mitteilung von ${n.club.name}`} site={site.instance.name}>
+  <Base title={`Mitteilung von ${n.club.name}`} site={site.instance.name} theme={site.theme}>
     <div class="hero small"><div class="wrap">
-      <p class="eyebrow">Mitteilung · <time datetime={n.published}>{instantDay(n.published, site.zone)}</time></p>
+      <p class="kicker">Mitteilung · <time datetime={n.published}>{instantDay(n.published, site.zone)}</time></p>
       <h1><a href={new URL(n.club.url).pathname}>{n.club.name}</a></h1>
     </div></div>
     <div class="wrap section cols">
@@ -28,7 +28,7 @@ const n = note.data;
       </div>
       <RemoteFollow uri={n.ap_id} title="Im Fediverse öffnen" button="Öffnen" />
     </div>
-    <Fediverse apId={n.ap_id} name={n.club.name} handle={n.club.handle} html={n.content_html} published={n.published} zone={site.zone} />
+    <Fediverse apId={n.ap_id} name={n.club.name} handle={n.club.handle} html={n.content_html} published={n.published} zone={site.zone} category="other" />
   </Base>
 )}
 <style>h1 a { color: var(--text); text-decoration: none; } h1 a:hover { text-decoration: underline; }</style>

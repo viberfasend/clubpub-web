@@ -25,6 +25,7 @@ backend spec wins and this document is fixed.
 | Date | Change |
 |---|---|
 | 2026-12-15 | Skeleton: architecture, routes, pages, acceptance criteria (S0). |
+| 2026-12-15 | Visual identity „Vereinsheim“ (§7.9), regional theme (§7.8), fonts changed (UQ-03), UI-AC28. |
 | 2026-12-15 | S1 + S3: fonts decided (UQ-03), terms rendered with markdown-it (`html: false`), theme script is a same-origin file, remote follow errors render on `/folgen` itself. |
 
 ### 0.3 Open questions
@@ -35,8 +36,9 @@ backend spec wins and this document is fixed.
 - **UQ-02 Basemap source.** Which PMTiles build and style (Protomaps basemap
   flavour, self-hosted glyphs and sprites) and how the Saarland extract is
   produced and updated. Decide in S2.
-- **UQ-03 Fonts.** *Decided 2026-12-15:* Fraunces (headings) and Inter (text),
-  both OFL variable fonts, bundled from `@fontsource-variable`.
+- **UQ-03 Fonts.** *Decided 2026-12-15, revised the same day:* Big Shoulders
+  Display (headlines, signs), Atkinson Hyperlegible Next (text), IBM Plex Mono
+  (dates, handles). All OFL, bundled from `@fontsource`.
 - **UQ-04 Backend OpenAPI gaps.** The served `openapi.json` (backend 0.1.0)
   lists 20 paths; the public read endpoints (`/clubs`, `/clubs/{slug}`,
   `/clubs/{slug}/events`, `/clubs/{slug}/notes`, `/events`, `/events/{uuid}`,
@@ -445,6 +447,39 @@ for core content: the core content is the HTML.
   no-store` (backend §5.10.2).
 - Static assets: hashed file names, `immutable`.
 
+### 7.8 Regional theme
+
+- The core UI is region-neutral like the backend (backend §5.14, ADR 0017).
+  Regional flavour lives in one module, `src/lib/region/`, chosen by
+  `GET /instance` `region`. Without a matching theme the neutral theme
+  applies: no outline map, standard German copy.
+- A theme may provide: the region outline and main river as SVG paths with
+  their projection (generated from Natural Earth, public domain, by a script;
+  never fetched at runtime), copy for decorative places (eyebrows, empty
+  states, footer greeting), and pictogram overrides per category.
+- Dialect appears only in decorative text. Headings, labels, buttons, errors
+  and legal text stay standard German.
+- Saarland theme: outline and Saar; „Was is los?“, „Wer is all debei?“,
+  „Glück auf!“; Heimat & Brauchtum uses a mine headframe (Förderturm).
+- No official symbols (coats of arms, state logos).
+
+### 7.9 Visual identity „Vereinsheim“
+
+- Idea: the notice board of a club house – printed posters, tickets, town
+  signs – in the colours of the region's industrial past. Light theme
+  „Tagschicht“ (paper, coal ink, rust), dark theme „Nachtschicht“ (coal,
+  furnace glow).
+- Events are tickets with a perforated stub (date) and a rubber stamp for
+  „Abgesagt“/„Verschoben“ (the status is also text, §7.2).
+- Places are small town-sign chips (yellow, black border).
+- Clubs are pennants with their initial, coloured by category; each category
+  has its own pictogram.
+- The start page shows the region outline with one dot per club that has
+  coordinates, sized by upcoming events. It is decorative for assistive
+  technology (the club list is the equivalent) and works without JS; dots
+  link to the club pages for pointer users.
+- Buttons and cards: square corners, 2 px ink borders, hard offset shadows.
+
 ## 8. Acceptance criteria
 
 Each criterion has a Playwright test (e2e, seeded backend) or a Vitest test
@@ -479,6 +514,7 @@ Each criterion has a Playwright test (e2e, seeded backend) or a Vitest test
 | UI-AC24 | Session-dependent responses carry `Cache-Control: no-store`; anonymous visitors get no cookie | e2e | S1, S4 |
 | UI-AC25 | Theme follows `prefers-color-scheme`; the toggle overrides it and survives reloads | e2e JS | S1 |
 | UI-AC26 | Registration and email verification work without JS | e2e no-JS | S5 |
+| UI-AC28 | With a regional theme, the start page shows the region outline with one dot per club with coordinates, without JS | e2e no-JS | S1 |
 | UI-AC27 | Admin can approve, reject, suspend and unsuspend clubs and resolve reports | e2e | S6 |
 
 ## 9. Tests

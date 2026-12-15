@@ -45,6 +45,13 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 - [~] Playwright harness: `js` and `nojs` projects, axe, request recorder – §9
       (uses a running seeded backend; not in CI yet; UI-AC13 covers only the skip link)
 
+## Visual identity
+
+- [x] „Vereinsheim“ identity: tokens, tickets, town signs, pennants, pictograms – §7.9
+- [x] Regional theme module, Saarland outline from Natural Earth, dialect copy – §7.8 (UI-AC28)
+- [x] Contrast check of all token pairs in both themes (`npm run test:contrast`, in CI) – §7.2
+- [ ] Regeneration script for the outline lives outside the repo (one-off); add it when a second region is needed – §7.8
+
 ## S3 Fediverse showcase
 
 - [x] Fediverse panel – §6.4 (UI-AC15)

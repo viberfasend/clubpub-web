@@ -21,9 +21,9 @@ if (invalid) Astro.response.status = 400;
 const { q: _q, ...feedQuery } = filter;
 ---
 {fatal || !site.instance ? <ErrorView error={fatal ?? { status: 500, error: 'internal' }} /> : (
-  <Base title="Termine" site={site.instance.name}>
+  <Base title="Termine" site={site.instance.name} theme={site.theme}>
     <div class="hero small"><div class="wrap stack">
-      <p class="eyebrow">Was ist los?</p>
+      <p class="kicker">{site.theme.copy.events}</p>
       <h1>Termine</h1>
       <FilterForm categories={site.categories} values={filter} />
       {invalid && <p class="error" role="alert">{errorMessage(invalid)} Liegt „Bis“ nach „Von“ und höchstens ein Jahr später?</p>}
@@ -32,7 +32,7 @@ const { q: _q, ...feedQuery } = filter;
       <div>
         {events.data && (events.data.items.length
           ? <>
-              <ul class="list">{events.data.items.map((e) => <EventCard event={e} labels={site.labels} zone={site.zone} />)}</ul>
+              <ul class="list">{events.data.items.map((e) => <EventCard event={e} labels={site.labels} zone={site.zone} theme={site.theme} />)}</ul>
               <Pagination page={events.data.page} perPage={events.data.per_page} total={events.data.total} query={filter} />
             </>
           : <p class="panel">Keine Termine gefunden. <a href="/termine">Filter zurücksetzen</a></p>)}

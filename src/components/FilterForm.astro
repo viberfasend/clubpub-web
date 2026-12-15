@@ -16,7 +16,7 @@ const { categories, values = {}, action = '/termine', dates = true, button = 'Te
   <button class="btn">{button}</button>
 </form>
 <style>
-  .filter { display: grid; gap: 0.75rem; align-items: end; grid-template-columns: repeat(auto-fit, minmax(min(10.5rem, 100%), 1fr)); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; box-shadow: var(--shadow); }
+  .filter { display: grid; gap: 0.9rem; align-items: end; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); background: var(--card); border: 2px solid var(--edge); box-shadow: var(--hard); padding: 1.1rem; }
   @media (min-width: 66rem) {
     .filter { grid-template-columns: 1.3fr 1.3fr 1fr 1fr auto; }
     .filter.short { grid-template-columns: 1fr 1fr auto; }

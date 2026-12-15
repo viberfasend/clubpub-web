@@ -1,6 +1,7 @@
 // Page-level data loading: backend results as values, errors normalised.
 // Spec: §2.1, §5.12
 import type { AstroGlobal } from 'astro';
+import { regionTheme } from './region';
 import { backendFor, toApiError, unavailableError, type Api, type ApiError } from './api';
 
 export type Loaded<T> = { data: T; error?: never } | { data?: never; error: ApiError };
@@ -33,6 +34,7 @@ export async function siteData(client: Api) {
     categories: categories.data ?? [],
     labels,
     zone: instance.data?.timezone ?? 'UTC',
+    theme: regionTheme(instance.data?.region),
     error: instance.error ?? categories.error,
   };
 }
