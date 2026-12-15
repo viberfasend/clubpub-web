@@ -36,7 +36,8 @@ export default defineConfig({
     // inlined at build time, so one image serves every instance.
     schema: {
       BACKEND_URL: envField.string({ context: 'server', access: 'secret', url: true, default: 'http://127.0.0.1:8088' }),
-      PUBLIC_ORIGIN: envField.string({ context: 'server', access: 'secret', url: true }),
+      // Optional here so builds need no runtime settings; parseConfig requires it (spec §3).
+      PUBLIC_ORIGIN: envField.string({ context: 'server', access: 'secret', url: true, optional: true }),
       SOURCE_URL: envField.string({ context: 'server', access: 'secret', url: true, optional: true }),
       DEMO_MODE: envField.string({ context: 'server', access: 'secret', optional: true }),
       BACKEND_TIMEOUT_MS: envField.number({ context: 'server', access: 'secret', int: true, gt: 0, default: 5000 }),
@@ -44,8 +45,12 @@ export default defineConfig({
     validateSecrets: true,
   },
   security: {
-    // Form posts from other origins are refused (spec §2.2).
-    checkOrigin: true,
+    // Off: behind a TLS-terminating proxy it compares https:// with the
+    // plain-http request URL and refuses every form. src/middleware.ts checks
+    // the origin against PUBLIC_ORIGIN instead (spec §2.2).
+    checkOrigin: false,
+    // Do not set allowedDomains: X-Forwarded-Host must not shape request.url
+    // (invariant 1 in src/lib/origin.ts).
     // Spec: §7.3. Astro adds hashes for its own scripts and styles.
     csp: {
       directives: [

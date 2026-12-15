@@ -25,15 +25,16 @@ backend spec wins and this document is fixed.
 | Date | Change |
 |---|---|
 | 2026-12-15 | Skeleton: architecture, routes, pages, acceptance criteria (S0). |
+| 2026-12-15 | Deployment (§10): own origin check for forms behind a reverse proxy (§2.2, UI-AC30), container image, start script validates the configuration (UQ-01, UQ-08 decided). |
 | 2026-12-15 | Demo mode `DEMO_MODE` (§7.10), UI-AC29. |
 | 2026-12-15 | Visual identity „Vereinsheim“ (§7.9), regional theme (§7.8), fonts changed (UQ-03), UI-AC28. |
 | 2026-12-15 | S1 + S3: fonts decided (UQ-03), terms rendered with markdown-it (`html: false`), theme script is a same-origin file, remote follow errors render on `/folgen` itself. |
 
 ### 0.3 Open questions
 
-- **UQ-01 Health endpoint.** Caddy routes `/healthz` to the backend. The UI
-  container needs its own check; proposal `GET /_ui/healthz` (not linked,
-  `200 ok`, no backend call). Decide in S7.
+- **UQ-01 Health endpoint.** *Decided 2026-12-15:* `GET /ui-health`, `200 ok`,
+  no backend call, not linked. (`/healthz` belongs to the backend; Astro
+  ignores page files starting with `_`.)
 - **UQ-02 Basemap source.** Which PMTiles build and style (Protomaps basemap
   flavour, self-hosted glyphs and sprites) and how the Saarland extract is
   produced and updated. Decide in S2.
@@ -53,9 +54,9 @@ backend spec wins and this document is fixed.
   the backend answers independent of the `Host` header.
 - **UQ-07 Form of address.** Draft texts use „du“. Clubs may expect „Sie“.
   Decide before S1 texts.
-- **UQ-08 Startup validation.** `astro:env` and the config module validate
-  lazily, on the first request; Astro loads middleware lazily too. Decide in
-  S7 how the container refuses to start (entry script or healthcheck).
+- **UQ-08 Startup validation.** *Decided 2026-12-15:* `scripts/start.mjs`
+  validates the environment with `src/lib/config.ts` (Node strips the types)
+  and only then loads the server. `npm start` and the container use it.
 - **UQ-09 Demo flag in the backend.** *Decided 2026-12-15 with the backend:*
   no; the demo flag is UI-only (`DEMO_MODE`). Operator text belongs in
   `[instance] description`.
@@ -105,7 +106,16 @@ Responses that depend on the session are never cached by the UI.
 ### 2.2 Forms
 
 - Every action is an HTML `<form method="post">` to an Astro route,
-  `application/x-www-form-urlencoded`. Astro's `security.checkOrigin` stays on.
+  `application/x-www-form-urlencoded`.
+- Origin check (middleware, every non-GET/HEAD request): accepted when
+  `Origin` equals `PUBLIC_ORIGIN` (the public site behind the reverse proxy)
+  or the origin the UI server itself sees (direct access, development), or
+  when `Sec-Fetch-Site: same-origin`; otherwise `403`. Astro's own
+  `security.checkOrigin` is off: behind a TLS-terminating proxy it compares
+  `https://…` with the plain-http request URL and refuses every form.
+- This check is the only CSRF protection of the UI's forms (the UI server
+  always passes the backend's check). It applies to every non-GET route, and
+  the request URL is never built from `X-Forwarded-Host`.
 - Success: `303 See Other` to the result page (POST/redirect/GET) with a
   one-shot flash message (cookie `flash`, `HttpOnly; SameSite=Lax; Path=/;
   Max-Age=60`, set only after a form post – anonymous readers still get no
@@ -501,6 +511,19 @@ for core content: the core content is the HTML.
   announces). Its seed data must say „fiktiv“ in names or summaries, or the
   instance must not join a relay (operator task, S7).
 
+## 10. Deployment
+
+- Container image `ghcr.io/viberfasend/clubpub-web`, built by CI on every push
+  to `main`, tagged with the commit SHA and `main`. Deployments pin the SHA.
+  Multi-stage build on `node:24-slim`; the runtime stage has `dist/`, the
+  production dependencies and `scripts/start.mjs`; runs as user `node`;
+  `HEALTHCHECK` on `/ui-health`.
+- `HOST` defaults to `127.0.0.1` in the image, so host networking does not
+  expose the port; bridge networks set `HOST=0.0.0.0`.
+- Reverse proxy: backend paths to the backend, everything else to the UI,
+  with `Host`, `X-Forwarded-For` (appended) and `X-Forwarded-Proto`. Example
+  configurations and the rollback live in `docs/deploy.md`.
+
 ## 8. Acceptance criteria
 
 Each criterion has a Playwright test (e2e, seeded backend) or a Vitest test
@@ -537,6 +560,8 @@ Each criterion has a Playwright test (e2e, seeded backend) or a Vitest test
 | UI-AC26 | Registration and email verification work without JS | e2e no-JS | S5 |
 | UI-AC28 | With a regional theme, the start page shows the region outline with one dot per club with coordinates, without JS | e2e no-JS | S1 |
 | UI-AC29 | With `DEMO_MODE=true` every page shows the demo banner, a „Demo · “ title prefix and `noindex`; without it none of these | e2e + unit | S1 |
+| UI-AC30 | Form posts with `Origin = PUBLIC_ORIGIN` or the server's own origin are accepted (reverse proxy, direct); other origins get `403` | e2e + unit | S7 |
+| UI-AC31 | `/ui-health` answers `200` without a backend; the start script refuses to start with an invalid configuration | e2e + unit | S7 |
 | UI-AC27 | Admin can approve, reject, suspend and unsuspend clubs and resolve reports | e2e | S6 |
 
 ## 9. Tests

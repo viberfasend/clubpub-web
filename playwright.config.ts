@@ -10,7 +10,7 @@ export default defineConfig({
     { name: 'nojs', use: { ...devices['Desktop Chrome'], javaScriptEnabled: false }, grep: /@nojs/ },
   ],
   webServer: {
-    command: 'npm run build && node dist/server/entry.mjs',
+    command: 'npm run build && npm start',
     url: 'http://localhost:4322',
     env: { PORT: '4322', PUBLIC_ORIGIN: 'http://localhost', SOURCE_URL: 'https://example.org/source', DEMO_MODE: 'true' },
   },

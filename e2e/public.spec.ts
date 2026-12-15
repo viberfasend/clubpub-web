@@ -178,3 +178,33 @@ test('UI-AC29 demo mode marks every page as fictional @nojs', async ({ page, req
     await expect(page.locator('meta[name="robots"]'), p).toHaveAttribute('content', 'noindex');
   }
 });
+
+// Behind nginx the UI sees http://127.0.0.1:4321 while browsers send
+// Origin = PUBLIC_ORIGIN (here http://localhost, the server runs on :4322).
+test('UI-AC30 form posts work behind a reverse proxy and refuse other origins', async ({ request }) => {
+  const post = (origin: string) => request.post('/folgen', {
+    headers: { origin }, maxRedirects: 0,
+    form: { account: 'mastodon.example', uri: 'http://localhost/v/chor-merzig' },
+  });
+  expect((await post('http://localhost')).status()).toBe(303);
+  expect((await post('http://localhost:4322')).status()).toBe(303);
+  expect((await post('https://evil.example')).status()).toBe(403);
+});
+
+test('UI-AC31 health endpoint answers without the backend', async ({ request }) => {
+  const res = await request.get('/ui-health');
+  expect(res.status()).toBe(200);
+  expect(await res.text()).toBe('ok');
+});
+
+test('UI-AC30 every non-GET route is checked, X-Forwarded-Host is not trusted', async ({ request }) => {
+  for (const path of ['/', '/termine', '/verein/chor-merzig', '/gibt-es-nicht', '/ui-health']) {
+    const res = await request.post(path, { headers: { origin: 'https://evil.example' }, maxRedirects: 0 });
+    expect(res.status(), path).toBe(403);
+  }
+  const spoofed = await request.post('/folgen', {
+    headers: { origin: 'https://evil.example', 'x-forwarded-host': 'evil.example', 'x-forwarded-proto': 'https' },
+    maxRedirects: 0, form: { account: 'mastodon.example', uri: 'http://localhost/v/chor-merzig' },
+  });
+  expect(spoofed.status()).toBe(403);
+});
