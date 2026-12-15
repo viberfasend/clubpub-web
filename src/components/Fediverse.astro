@@ -1,0 +1,63 @@
+---
+// Spec: §6.4 Fediverse panel. Rendered on the server; left out if the fetch fails.
+import { backendFor } from '../lib/api';
+import { highlightJson } from '../lib/fediverse';
+import { instantDay } from '../lib/format';
+interface Props { apId: string; name: string; handle: string; html: string; published: string; zone: string; heading?: string }
+const { apId, name, handle, html, published, zone, heading } = Astro.props;
+let as2: unknown = null;
+try {
+  const res = await backendFor(Astro).raw(new URL(apId).pathname, { headers: { accept: 'application/activity+json' } });
+  if (res.ok) as2 = await res.json();
+} catch { /* panel is optional */ }
+---
+{as2 !== null && (
+  <section class="fedi wrap section" aria-labelledby="fedi-h">
+    <p class="eyebrow">Hinter den Kulissen</p>
+    <h2 id="fedi-h">So sieht das im Fediverse aus</h2>
+    <div class="split">
+      <article class="fedi-preview panel" aria-label="Vorschau als Beitrag">
+        <div class="who">
+          <span class="avatar" aria-hidden="true">{name.match(/\p{L}/u)?.[0]}</span>
+          <div><strong>{name}</strong><span>{handle}</span></div>
+          <span class="when">{instantDay(published, zone)}</span>
+        </div>
+        {heading && <p class="title">{heading}</p>}
+        <div class="content" set:html={html} />
+        <div class="actions" aria-hidden="true"><span>↩ Antworten</span><span>⇄ Teilen</span><span>☆ Favorit</span></div>
+      </article>
+      <div class="json">
+        <p class="muted">Genau dieses Objekt bekommen andere Server, wenn sie die Adresse abrufen:</p>
+        <code class="id">{apId}</code>
+        <p class="copy"><button type="button" class="btn ghost" data-copy={apId} hidden>Adresse kopieren</button><span role="status"></span></p>
+        <details>
+          <summary>ActivityStreams-JSON ansehen</summary>
+          <pre tabindex="0" lang="en"><code set:html={highlightJson(as2)} /></pre>
+        </details>
+      </div>
+    </div>
+  </section>
+)}
+<style>
+  .split { display: grid; gap: 1.5rem; margin-block-start: 1.75rem; align-items: start; }
+  @media (min-width: 58rem) { .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); } }
+  .who { display: flex; gap: 0.75rem; align-items: center; }
+  .who div { display: grid; line-height: 1.3; min-inline-size: 0; overflow-wrap: anywhere; }
+  .who div span, .when { font-size: 0.8125rem; color: var(--muted); }
+  .when { margin-inline-start: auto; text-align: end; }
+  .avatar { flex: none; inline-size: 2.75rem; aspect-ratio: 1; display: grid; place-items: center; border-radius: 0.85rem; background: linear-gradient(135deg, var(--hero-a), var(--hero-b)); font: 600 1.35rem var(--display); }
+  .title { font-weight: 600; margin-block-end: 0; }
+  .content { margin-block: 1rem; overflow-wrap: anywhere; }
+  .actions { display: flex; gap: 1.25rem; flex-wrap: wrap; padding-block-start: 0.75rem; border-block-start: 1px solid var(--line); font-size: 0.8125rem; color: var(--muted); }
+  .json { min-inline-size: 0; }
+  .json > p:first-child { margin-block-start: 0; }
+  .id { display: block; font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .copy { display: flex; align-items: center; gap: 0.75rem; }
+  details { background: var(--code-bg); color: #d7e0da; border-radius: var(--radius); border: 1px solid var(--line); }
+  summary { cursor: pointer; padding: 0.9rem 1.25rem; font-weight: 600; }
+  pre { margin: 0; padding: 0 1.25rem 1.25rem; max-block-size: 28rem; overflow: auto; font-size: 0.8125rem; line-height: 1.55; }
+  pre :global(.j-key) { color: #7fd6bd; }
+  pre :global(.j-str) { color: #f2c879; }
+  pre :global(.j-num) { color: #ff9d8f; }
+  pre :global(.j-lit) { color: #a9bfff; }
+</style>

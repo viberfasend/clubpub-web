@@ -1,0 +1,26 @@
+---
+// Spec: §5.12 Error pages
+import Base from '../layouts/Base.astro';
+import type { ApiError } from '../lib/api';
+import { errorMessage } from '../lib/i18n/errors';
+interface Props { error: Pick<ApiError, 'status' | 'error'>; site?: string }
+const { error, site = 'ClubPub' } = Astro.props;
+const views: Record<number, [string, string]> = {
+  403: ['Gerade nicht verfügbar', errorMessage(error)],
+  404: ['Seite nicht gefunden', 'Diese Seite gibt es nicht – oder sie ist umgezogen.'],
+  410: ['Das gibt es nicht mehr', 'Dieser Inhalt wurde gelöscht.'],
+  503: ['Kurze Pause', errorMessage(error)],
+};
+const status = [403, 404, 410, 503].includes(error.status) ? error.status : 500;
+const [title, text] = views[status] ?? ['Da ist etwas schiefgelaufen', errorMessage({ error: 'internal' })];
+Astro.response.status = status;
+---
+<Base title={title} site={site}>
+  <div class="hero"><div class="wrap">
+    <p class="eyebrow">Fehler {status}</p>
+    <h1>{title}</h1>
+    <p class="lead">{text}</p>
+    <p><a class="btn" href="/">Zur Startseite</a></p>
+  </div></div>
+</Base>
+<style>p:last-child { margin-block-start: 2rem; }</style>

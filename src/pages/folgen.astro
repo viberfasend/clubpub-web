@@ -1,0 +1,31 @@
+---
+// Spec: §5.7 Remote follow. No request is made to the visitor's server.
+import Base from '../layouts/Base.astro';
+import RemoteFollow from '../components/RemoteFollow.astro';
+import ErrorView from '../components/ErrorView.astro';
+import { api, siteData } from '../lib/load';
+import { config } from '../lib/env';
+import { interactionUrl, parseServer } from '../lib/fediverse';
+
+if (Astro.request.method !== 'POST') return Astro.redirect('/vereine', 303);
+const form = await Astro.request.formData();
+const account = String(form.get('account') ?? '');
+const uri = String(form.get('uri') ?? '');
+const button = form.get('button') === 'Öffnen' ? 'Öffnen' : 'Folgen';
+const { publicOrigin } = config();
+const uriOk = interactionUrl('example.org', uri, publicOrigin) !== null;
+const server = parseServer(account);
+if (uriOk && server) return Astro.redirect(interactionUrl(server, uri, publicOrigin)!, 303);
+Astro.response.status = 422;
+const site = await siteData(api(Astro));
+---
+{!uriOk ? <ErrorView error={{ status: 404, error: 'not_found' }} /> : (
+  <Base title={button} site={site.instance?.name ?? 'ClubPub'}>
+    <div class="wrap section narrow">
+      <h1>{button === 'Folgen' ? 'Folgen im Fediverse' : 'Im Fediverse öffnen'}</h1>
+      <RemoteFollow uri={uri} value={account} button={button} title="Noch einmal versuchen"
+        error="Das sieht nicht nach einer Fediverse-Adresse aus. Beispiele: @du@mastodon.social oder mastodon.social" />
+    </div>
+  </Base>
+)}
+<style>.narrow { max-inline-size: 34rem; display: grid; gap: 1.5rem; }</style>

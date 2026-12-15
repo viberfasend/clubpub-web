@@ -34,19 +34,30 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 
 ## S1 Public pages
 
-- [ ] Decide fonts (UQ-03), design tokens, light/dark – §7.6
-- [ ] Layout, header, footer with legal and source links – §5.14, §6
-- [ ] Start page, event list, club list with filters and paging – §5.1–§5.3
-- [ ] Club, event, announcement pages – §5.4–§5.6
-- [ ] Impressum, Datenschutz, Nutzungsregeln – §5.14
-- [ ] Error pages 404/410/403/500/503 – §5.12
-- [ ] Date formatting – §7.5
-- [ ] CSP and security headers – §7.3
-- [ ] Playwright harness: seeded backend, `js` and `nojs` projects, axe, request recorder – §9
+- [x] Fonts (UQ-03), design tokens, light/dark with toggle – §7.6
+- [x] Layout, header, footer with legal and source links – §5.14, §6
+- [x] Start page, event list, club list with filters and paging – §5.1–§5.3
+- [x] Club, event, announcement pages – §5.4–§5.6
+- [~] Impressum, Datenschutz, Nutzungsregeln – §5.14 (privacy text is a draft: legal review)
+- [~] Error pages – §5.12 (410 and 403 built, untested: need fixtures, UI-AC08)
+- [x] Date formatting – §7.5
+- [x] CSP and security headers – §7.3
+- [~] Playwright harness: `js` and `nojs` projects, axe, request recorder – §9
+      (uses a running seeded backend; not in CI yet; UI-AC13 covers only the skip link)
+
+## S3 Fediverse showcase
+
+- [x] Fediverse panel – §6.4 (UI-AC15)
+- [x] Remote follow – §5.7 (UI-AC16)
+- [x] Subscribe buttons – §6 (UI-AC17)
 
 ## Later slices
 
-Detailed when the slice starts (S2–S7).
+Detailed when the slice starts (S2, S4–S7).
+
+- [ ] S7: `checkOrigin` behind Caddy needs `security.allowedDomains` or
+      equivalent, otherwise form posts are refused in production – §2.2
+- [ ] S7: UI-AC07 end to end through Caddy
 
 ## Backend follow-ups (repository `viberfasend/clubpub`, own branch and PR)
 

@@ -1,31 +1,59 @@
 ---
-// Placeholder until S1 (spec §5.1). Proves the server reaches the backend.
-import { backendFor, toApiError, unavailableError } from '../lib/api';
-import { errorMessage } from '../lib/i18n/errors';
+// Spec: §5.1 Start page
+import Base from '../layouts/Base.astro';
+import EventCard from '../components/EventCard.astro';
+import ClubCard from '../components/ClubCard.astro';
+import FilterForm from '../components/FilterForm.astro';
+import Subscribe from '../components/Subscribe.astro';
+import ErrorView from '../components/ErrorView.astro';
+import { api, load, siteData } from '../lib/load';
 
-const backend = backendFor(Astro);
-let name = 'ClubPub';
-let problem: string | null = null;
-try {
-  const { data, error, response } = await backend.api.GET('/api/v1/instance');
-  if (data) name = data.name;
-  else problem = errorMessage(toApiError(response, error));
-} catch (e) {
-  problem = errorMessage(unavailableError(e));
-}
+const client = api(Astro);
+const [site, events, clubs] = await Promise.all([
+  siteData(client),
+  load(client.GET('/api/v1/events', { params: { query: { per_page: 6 } } })),
+  load(client.GET('/api/v1/clubs', { params: { query: { per_page: 12 } } })),
+]);
+const error = site.error ?? events.error ?? clubs.error;
+const i = site.instance;
 ---
+{error || !i || !events.data || !clubs.data ? <ErrorView error={error ?? { status: 500, error: 'internal' }} /> : (
+  <Base site={i.name} description={i.description}>
+    <div class="hero"><div class="wrap">
+      {i.region && <p class="eyebrow">Vereinsleben · {i.region}</p>}
+      <h1>{i.name}</h1>
+      {i.description && <p class="lead">{i.description}</p>}
+      <dl>
+        <div><dt>Vereine</dt><dd>{clubs.data.total}</dd></div>
+        <div><dt>kommende Termine</dt><dd>{events.data.total}</dd></div>
+      </dl>
+      <FilterForm categories={site.categories} />
+    </div></div>
 
-<html lang="de">
-  <head>
-    <meta charset="utf-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width" />
-    <title>{name}</title>
-  </head>
-  <body>
-    <main>
-      <h1>{name}</h1>
-      {problem && <p role="alert">{problem}</p>}
-    </main>
-  </body>
-</html>
+    <section class="wrap section" aria-labelledby="termine">
+      <div class="section-head">
+        <div><p class="eyebrow">Was ist los?</p><h2 id="termine">Die nächsten Termine</h2></div>
+        <a class="btn ghost" href="/termine">Alle Termine</a>
+      </div>
+      {events.data.items.length
+        ? <ul class="grid">{events.data.items.map((e) => <EventCard event={e} labels={site.labels} zone={site.zone} />)}</ul>
+        : <p class="muted">Zurzeit sind keine Termine eingetragen.</p>}
+    </section>
+
+    <section class="wrap" aria-labelledby="vereine">
+      <div class="section-head">
+        <div><p class="eyebrow">Wer macht mit?</p><h2 id="vereine">Vereine</h2></div>
+        <a class="btn ghost" href="/vereine">Alle Vereine</a>
+      </div>
+      <ul class="grid">{clubs.data.items.map((c) => <ClubCard club={c} labels={site.labels} />)}</ul>
+    </section>
+
+    <div class="wrap section"><Subscribe /></div>
+  </Base>
+)}
+<style>
+  dl { display: flex; gap: 2.5rem; margin-block: 2rem; }
+  dl div { display: flex; flex-direction: column-reverse; }
+  dt { font-size: 0.8125rem; color: var(--muted); }
+  dd { margin: 0; font: 600 2.5rem/1 var(--display); color: var(--accent); }
+</style>

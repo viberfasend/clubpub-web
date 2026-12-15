@@ -1,0 +1,39 @@
+---
+// Spec: §5.3 Club list
+import Base from '../layouts/Base.astro';
+import ClubCard from '../components/ClubCard.astro';
+import FilterForm from '../components/FilterForm.astro';
+import Pagination from '../components/Pagination.astro';
+import ErrorView from '../components/ErrorView.astro';
+import { api, load, listQuery, siteData } from '../lib/load';
+import { errorMessage } from '../lib/i18n/errors';
+
+const client = api(Astro);
+const { filter, page } = listQuery(Astro.url.searchParams);
+const { from: _f, to: _t, ...query } = filter;
+const [site, clubs] = await Promise.all([
+  siteData(client),
+  load(client.GET('/api/v1/clubs', { params: { query: { ...query, page } } })),
+]);
+const invalid = clubs.error?.status === 400 ? clubs.error : null;
+const fatal = site.error ?? (invalid ? undefined : clubs.error);
+if (invalid) Astro.response.status = 400;
+---
+{fatal || !site.instance ? <ErrorView error={fatal ?? { status: 500, error: 'internal' }} /> : (
+  <Base title="Vereine" site={site.instance.name}>
+    <div class="hero small"><div class="wrap stack">
+      <p class="eyebrow">Wer macht mit?</p>
+      <h1>Vereine</h1>
+      <FilterForm categories={site.categories} values={query} action="/vereine" dates={false} button="Vereine finden" />
+      {invalid && <p class="error" role="alert">{errorMessage(invalid)}</p>}
+    </div></div>
+    <div class="wrap section">
+      {clubs.data && (clubs.data.items.length
+        ? <>
+            <ul class="grid">{clubs.data.items.map((c) => <ClubCard club={c} labels={site.labels} />)}</ul>
+            <Pagination page={clubs.data.page} perPage={clubs.data.per_page} total={clubs.data.total} query={query} />
+          </>
+        : <p class="panel">Keine Vereine gefunden. <a href="/vereine">Filter zurücksetzen</a></p>)}
+    </div>
+  </Base>
+)}

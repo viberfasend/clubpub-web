@@ -1,0 +1,15 @@
+---
+// Spec: §6 Pagination
+interface Props { page: number; perPage: number; total: number; query: Record<string, string> }
+const { page, perPage, total, query } = Astro.props;
+const pages = Math.ceil(total / perPage);
+const href = (p: number) => `?${new URLSearchParams({ ...query, page: String(p) })}`;
+---
+{pages > 1 && (
+  <nav aria-label="Seiten">
+    {page > 1 && <a class="btn ghost" rel="prev" href={href(page - 1)}>← Zurück</a>}
+    <span aria-current="page">Seite {page} von {pages}</span>
+    {page < pages && <a class="btn ghost" rel="next" href={href(page + 1)}>Weiter →</a>}
+  </nav>
+)}
+<style>nav { display: flex; gap: 1rem; align-items: center; justify-content: center; margin-block-start: 2rem; }</style>

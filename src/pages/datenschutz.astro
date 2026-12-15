@@ -1,0 +1,32 @@
+---
+// Spec: §5.14 Legal pages. Draft text; needs legal review (backend Q-06).
+import Base from '../layouts/Base.astro';
+import ErrorView from '../components/ErrorView.astro';
+import { api, load } from '../lib/load';
+const { data: i, error } = await load(api(Astro).GET('/api/v1/instance'));
+const l = i?.legal as import('../lib/api/schema').components['schemas']['LegalPublic'] | null | undefined;
+---
+{error || !i || !l ? <ErrorView error={error ?? { status: 500, error: 'internal' }} /> : (
+  <Base title="Datenschutz" site={i.name}>
+    <div class="wrap section prose">
+      <h1>Datenschutz</h1>
+      <blockquote>Entwurf. Vor dem Produktivbetrieb juristisch prüfen lassen.</blockquote>
+      <h2>Verantwortlich</h2>
+      <p>{l.operator_name}<br />{l.operator_address}<br /><a href={`mailto:${l.operator_email}`}>{l.operator_email}</a></p>
+      <h2>Welche Daten und wozu</h2>
+      <ul>
+        <li>Konten von Vereinen (Kontakt-E-Mail, Passwort als Hash) zur Bereitstellung des Dienstes, Art. 6 Abs. 1 lit. b DSGVO.</li>
+        <li>Kurzzeitige Server-Protokolle für einen sicheren Betrieb, höchstens 7 Tage, Art. 6 Abs. 1 lit. f DSGVO.</li>
+        <li>Öffentliche Inhalte der Vereine zur Verbreitung im Fediverse, Art. 6 Abs. 1 lit. f DSGVO.</li>
+      </ul>
+      <h2>Empfänger</h2>
+      <p>Öffentliche Inhalte werden an andere Server im Fediverse übertragen. Dort gespeicherte Kopien können technisch nicht zuverlässig zurückgeholt werden.</p>
+      <h2>Speicherdauer</h2>
+      <p>Vereinsdaten bleiben, solange der Verein besteht oder bis er sie löscht. Markierungen gelöschter Inhalte bleiben 90 Tage, Protokolle mit IP-Adressen höchstens 7 Tage.</p>
+      <h2>Cookies</h2>
+      <p>Beim Lesen wird kein Cookie gesetzt. Vereine erhalten nach der Anmeldung ein technisch notwendiges Sitzungs-Cookie (§ 25 Abs. 2 Nr. 2 TDDDG). Wenn du das Design umschaltest, merkt sich dein Browser die Wahl lokal. Es gibt kein Tracking.</p>
+      <h2>Deine Rechte</h2>
+      <p>Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch (Art. 15–21 DSGVO) sowie Beschwerde bei der Aufsichtsbehörde, im Saarland beim Unabhängigen Datenschutzzentrum Saarland.</p>
+    </div>
+  </Base>
+)}

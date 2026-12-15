@@ -1,0 +1,115 @@
+---
+// Spec: §6 Layout, §5.14 footer, §7.2, §7.6
+import '../styles/global.css';
+import { config } from '../lib/env';
+
+interface Props { title?: string; description?: string; site: string }
+const { title, description, site } = Astro.props;
+const nav = [['/termine', 'Termine'], ['/vereine', 'Vereine']] as const;
+---
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="color-scheme" content="light dark" />
+    <script is:inline src="/theme.js"></script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title ? `${title} · ${site}` : site}</title>
+    {description && <meta name="description" content={description} />}
+  </head>
+  <body>
+    <a class="skip" href="#inhalt">Zum Inhalt springen</a>
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="/">
+          <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+            <path d="M9 10 23 9 17 24Z" fill="none" stroke="currentColor" stroke-width="2" />
+            <circle cx="9" cy="10" r="5" fill="currentColor" /><circle cx="23" cy="9" r="4" fill="currentColor" opacity=".7" /><circle cx="17" cy="24" r="5.5" fill="currentColor" opacity=".85" />
+          </svg>
+          <span>{site}</span>
+        </a>
+        <nav aria-label="Hauptnavigation">
+          {nav.map(([href, label]) => (
+            <a href={href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>{label}</a>
+          ))}
+          <button type="button" id="theme" hidden></button>
+        </nav>
+      </div>
+    </header>
+    <main id="inhalt" tabindex="-1"><slot /></main>
+    <footer>
+      <div class="wrap foot">
+        <p>Betrieben mit ClubPub. Vereine, Termine und Mitteilungen – offen im Fediverse.</p>
+        <nav aria-label="Rechtliches">
+          <a href="/impressum">Impressum</a>
+          <a href="/datenschutz">Datenschutz</a>
+          <a href="/nutzungsregeln">Nutzungsregeln</a>
+          {config().sourceUrl && <a href={config().sourceUrl}>Quellcode</a>}
+        </nav>
+      </div>
+    </footer>
+    <script>
+      const button = document.querySelector<HTMLButtonElement>('#theme')!;
+      const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')!;
+      const system = matchMedia('(prefers-color-scheme: dark)');
+      const rendered = () => (meta.content === 'light dark' ? (system.matches ? 'dark' : 'light') : meta.content);
+      const paint = () => {
+        const dark = rendered() === 'dark';
+        button.textContent = dark ? '☀' : '☾';
+        button.setAttribute('aria-label', dark ? 'Auf helles Design umschalten' : 'Auf dunkles Design umschalten');
+      };
+      button.addEventListener('click', () => {
+        const target = rendered() === 'dark' ? 'light' : 'dark';
+        const isSystem = target === (system.matches ? 'dark' : 'light');
+        meta.content = isSystem ? 'light dark' : target;
+        try {
+          if (isSystem) localStorage.removeItem('color-scheme');
+          else localStorage.setItem('color-scheme', target);
+        } catch {}
+        paint();
+      });
+      system.addEventListener('change', paint);
+      addEventListener('storage', (e) => {
+        if (e.key === 'color-scheme' || e.key === null) { meta.content = e.newValue ?? 'light dark'; paint(); }
+      });
+      paint();
+      button.hidden = false;
+
+      // Copy buttons (enhancement; hidden without JS).
+      for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-copy]')) {
+        const tip = b.nextElementSibling!;
+        let timer = 0;
+        b.hidden = false;
+        b.addEventListener('click', async () => {
+          clearTimeout(timer);
+          tip.textContent = '';
+          try { await navigator.clipboard.writeText(b.dataset.copy!); tip.textContent = 'Kopiert'; }
+          catch { tip.textContent = 'Kopieren fehlgeschlagen'; }
+          timer = window.setTimeout(() => (tip.textContent = ''), 2000);
+        });
+      }
+    </script>
+  </body>
+</html>
+
+<style>
+  .skip { position: absolute; inset-inline-start: 1rem; inset-block-start: -10rem; z-index: 10; background: var(--surface); padding: 0.6rem 1rem; border-radius: var(--radius-s); }
+  .skip:focus { inset-block-start: 0.75rem; }
+  main:focus { outline: none; }
+  header { border-block-end: 1px solid var(--line); background: var(--surface); }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; padding-block: 0.75rem; }
+  .brand { display: flex; align-items: center; gap: 0.65rem; color: var(--text); text-decoration: none; font: 600 1.15rem var(--display); }
+  .brand svg { color: var(--accent); flex: none; }
+  nav { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+  header nav a { padding: 0.55rem 0.9rem; border-radius: 99rem; color: var(--text); text-decoration: none; font-weight: 500; }
+  header nav a:hover { background: var(--surface-2); }
+  header nav a[aria-current] { background: var(--accent-soft); }
+  #theme { inline-size: 2.75rem; block-size: 2.75rem; border-radius: 99rem; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 1.2rem; cursor: pointer; }
+  #theme[hidden] { display: none; }
+  footer { border-block-start: 1px solid var(--line); background: var(--surface); font-size: 0.875rem; color: var(--muted); }
+  .foot { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem 2rem; flex-wrap: wrap; padding-block: 1.25rem; }
+  .foot p { margin: 0; }
+  .foot nav { gap: 0.25rem 1.25rem; }
+  .foot a { padding-block: 0.4rem; }
+</style>

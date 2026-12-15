@@ -1,0 +1,43 @@
+---
+// Spec: §5.2 Event list
+import Base from '../layouts/Base.astro';
+import EventCard from '../components/EventCard.astro';
+import FilterForm from '../components/FilterForm.astro';
+import Pagination from '../components/Pagination.astro';
+import Subscribe from '../components/Subscribe.astro';
+import ErrorView from '../components/ErrorView.astro';
+import { api, load, listQuery, siteData } from '../lib/load';
+import { errorMessage } from '../lib/i18n/errors';
+
+const client = api(Astro);
+const { filter, page } = listQuery(Astro.url.searchParams);
+const [site, events] = await Promise.all([
+  siteData(client),
+  load(client.GET('/api/v1/events', { params: { query: { ...filter, page } } })),
+]);
+const invalid = events.error?.status === 400 ? events.error : null;
+const fatal = site.error ?? (invalid ? undefined : events.error);
+if (invalid) Astro.response.status = 400;
+const { q: _q, ...feedQuery } = filter;
+---
+{fatal || !site.instance ? <ErrorView error={fatal ?? { status: 500, error: 'internal' }} /> : (
+  <Base title="Termine" site={site.instance.name}>
+    <div class="hero small"><div class="wrap stack">
+      <p class="eyebrow">Was ist los?</p>
+      <h1>Termine</h1>
+      <FilterForm categories={site.categories} values={filter} />
+      {invalid && <p class="error" role="alert">{errorMessage(invalid)} Liegt „Bis“ nach „Von“ und höchstens ein Jahr später?</p>}
+    </div></div>
+    <div class="wrap section cols">
+      <div>
+        {events.data && (events.data.items.length
+          ? <>
+              <ul class="list">{events.data.items.map((e) => <EventCard event={e} labels={site.labels} zone={site.zone} />)}</ul>
+              <Pagination page={events.data.page} perPage={events.data.per_page} total={events.data.total} query={filter} />
+            </>
+          : <p class="panel">Keine Termine gefunden. <a href="/termine">Filter zurücksetzen</a></p>)}
+      </div>
+      {!invalid && <Subscribe query={feedQuery} title="Diese Auswahl abonnieren" />}
+    </div>
+  </Base>
+)}

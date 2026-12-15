@@ -1,0 +1,24 @@
+---
+// Spec: §6 FilterForm. Plain GET form; works without JS.
+interface Props { categories: { slug: string; label: string }[]; values?: Record<string, string>; action?: string; dates?: boolean; button?: string }
+const { categories, values = {}, action = '/termine', dates = true, button = 'Termine finden' } = Astro.props;
+---
+<form method="get" action={action} role="search" class:list={['filter', { short: !dates }]}>
+  <label class="field">Kategorie
+    <select name="category">
+      <option value="">Alle</option>
+      {categories.map((c) => <option value={c.slug} selected={values.category === c.slug}>{c.label}</option>)}
+    </select>
+  </label>
+  <label class="field">Ort oder PLZ <input name="place" value={values.place} maxlength="100" /></label>
+  {dates && <label class="field">Von <input type="date" name="from" value={values.from} /></label>}
+  {dates && <label class="field">Bis <input type="date" name="to" value={values.to} /></label>}
+  <button class="btn">{button}</button>
+</form>
+<style>
+  .filter { display: grid; gap: 0.75rem; align-items: end; grid-template-columns: repeat(auto-fit, minmax(min(10.5rem, 100%), 1fr)); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; box-shadow: var(--shadow); }
+  @media (min-width: 66rem) {
+    .filter { grid-template-columns: 1.3fr 1.3fr 1fr 1fr auto; }
+    .filter.short { grid-template-columns: 1fr 1fr auto; }
+  }
+</style>

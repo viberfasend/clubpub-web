@@ -1,0 +1,84 @@
+---
+// Spec: §5.4 Club page
+import Base from '../../layouts/Base.astro';
+import EventCard from '../../components/EventCard.astro';
+import Fediverse from '../../components/Fediverse.astro';
+import RemoteFollow from '../../components/RemoteFollow.astro';
+import Subscribe from '../../components/Subscribe.astro';
+import ErrorView from '../../components/ErrorView.astro';
+import { api, load, siteData } from '../../lib/load';
+import { instantDay } from '../../lib/format';
+
+const client = api(Astro);
+const path = { slug: Astro.params.slug! };
+const [site, club, events, notes] = await Promise.all([
+  siteData(client),
+  load(client.GET('/api/v1/clubs/{slug}', { params: { path } })),
+  load(client.GET('/api/v1/clubs/{slug}/events', { params: { path } })),
+  load(client.GET('/api/v1/clubs/{slug}/notes', { params: { path } })),
+]);
+const error = club.error ?? site.error ?? events.error ?? notes.error;
+const c = club.data;
+const website = c?.website && /^https:\/\//.test(c.website) ? c.website : null;
+---
+{error || !c || !site.instance || !events.data || !notes.data ? <ErrorView error={error ?? { status: 500, error: 'internal' }} /> : (
+  <Base title={c.name} site={site.instance.name}>
+    <div class="hero small"><div class="wrap">
+      <p class="eyebrow">{site.labels[c.category] ?? c.category}</p>
+      <h1>{c.name}</h1>
+      <div class="lead-html" set:html={c.summary_html} />
+      <p class="handle">
+        <code>{c.handle}</code>
+        <button type="button" class="btn ghost" data-copy={c.handle} hidden>Kopieren</button><span role="status"></span>
+      </p>
+    </div></div>
+    <div class="wrap section cols">
+      <div class="main">
+        <section aria-labelledby="termine">
+          <h2 id="termine">Kommende Termine</h2>
+          {events.data.items.length
+            ? <ul class="list">{events.data.items.map((e) => <EventCard event={e} labels={site.labels} zone={site.zone} showClub={false} />)}</ul>
+            : <p class="muted">Zurzeit sind keine Termine eingetragen.</p>}
+        </section>
+        <section aria-labelledby="mitteilungen">
+          <h2 id="mitteilungen">Mitteilungen</h2>
+          {notes.data.items.length
+            ? <ul class="list">{notes.data.items.map((n) => (
+                <li class="panel note">
+                  <div class="prose" set:html={n.content_html} />
+                  <a href={new URL(n.url).pathname}><time datetime={n.published}>{instantDay(n.published, site.zone)}</time></a>
+                </li>))}</ul>
+            : <p class="muted">Noch keine Mitteilungen.</p>}
+        </section>
+      </div>
+      <div class="side">
+        <RemoteFollow uri={c.ap_id} />
+        <Subscribe path={`/v/${c.slug}`} title="Termine abonnieren" />
+        <section class="panel" aria-labelledby="steckbrief">
+          <h2 id="steckbrief">Steckbrief</h2>
+          <dl>
+            {(c.address.street || c.address.locality) && <><dt>Adresse</dt><dd>{c.address.street}{c.address.street && <br />}{c.address.postal_code} {c.address.locality}</dd></>}
+            {website && <><dt>Website</dt><dd><a href={website} rel="nofollow noopener">{new URL(website).host}</a></dd></>}
+            <dt>Rechtsform</dt><dd>{c.legal_form === 'registered' ? 'Eingetragener Verein' : 'Nicht eingetragener Verein'}</dd>
+            {c.register_nr && <><dt>Register</dt><dd>{c.register_nr}{c.register_court && `, ${c.register_court}`}</dd></>}
+            <dt>Follower</dt><dd>{c.follower_count}</dd>
+          </dl>
+        </section>
+      </div>
+    </div>
+    <Fediverse apId={c.ap_id} name={c.name} handle={c.handle} html={c.summary_html} published={c.created_at} zone={site.zone} />
+  </Base>
+)}
+<style>
+  .lead-html { font-size: 1.15rem; color: var(--muted); max-inline-size: 58ch; }
+  .handle { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-block-end: 0; }
+  .handle code { background: var(--surface); border: 1px solid var(--line); border-radius: 99rem; padding: 0.55rem 1rem; font-size: 0.875rem; overflow-wrap: anywhere; min-inline-size: 0; }
+  .main, .side { display: grid; gap: 2rem; min-inline-size: 0; }
+  .side { gap: 1rem; }
+  section h2 { margin-block-end: 1rem; }
+  .side h2 { font-size: 1.35rem; }
+  .note a { font-size: 0.875rem; }
+  dl { margin: 0; display: grid; gap: 0.15rem; }
+  dt { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-block-start: 0.75rem; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+</style>

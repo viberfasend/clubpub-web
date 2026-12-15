@@ -1,0 +1,57 @@
+---
+// Spec: §5.5 Event page
+import Base from '../../layouts/Base.astro';
+import Fediverse from '../../components/Fediverse.astro';
+import RemoteFollow from '../../components/RemoteFollow.astro';
+import Subscribe from '../../components/Subscribe.astro';
+import ErrorView from '../../components/ErrorView.astro';
+import { api, load, siteData } from '../../lib/load';
+import { dateLine } from '../../lib/format';
+
+const client = api(Astro);
+const [site, event] = await Promise.all([
+  siteData(client),
+  load(client.GET('/api/v1/events/{uuid}', { params: { path: { uuid: Astro.params.uuid! } } })),
+]);
+const error = event.error ?? site.error;
+const e = event.data;
+const a = e?.location.address;
+---
+{error || !e || !a || !site.instance ? <ErrorView error={error ?? { status: 500, error: 'internal' }} /> : (
+  <Base title={e.name} site={site.instance.name}>
+    <div class="hero small"><div class="wrap">
+      <p class="eyebrow">{site.labels[e.category] ?? e.category}</p>
+      {e.status === 'cancelled' && <p class="error status">Dieser Termin wurde abgesagt.</p>}
+      {e.status === 'postponed' && <p class="error status">Dieser Termin wurde verschoben.</p>}
+      <h1>{e.name}</h1>
+      <p class="lead">von <a href={new URL(e.club.url).pathname}>{e.club.name}</a></p>
+    </div></div>
+    <div class="wrap section cols">
+      <div class="main">
+        <dl class="facts">
+          <div class="panel"><dt>Wann</dt><dd><time datetime={e.start}>{dateLine(e, site.zone)}</time></dd></div>
+          {(e.location.name || a.street || a.locality) && (
+            <div class="panel"><dt>Wo{e.location.address_source === 'club' && ' · Ort des Vereins'}</dt>
+              <dd>{e.location.name}{e.location.name && <br />}{a.street}{a.street && <br />}{a.postal_code} {a.locality}</dd></div>
+          )}
+        </dl>
+        <div class="prose" set:html={e.description_html} />
+        <p class="muted counts">{e.likes_count} Favoriten · {e.announces_count} mal geteilt</p>
+      </div>
+      <div class="side">
+        <RemoteFollow uri={e.ap_id} title="Im Fediverse öffnen" button="Öffnen" />
+        <Subscribe path={`/v/${e.club.slug}`} title="Alle Termine des Vereins" />
+      </div>
+    </div>
+    <Fediverse apId={e.ap_id} name={e.club.name} handle={e.club.handle} heading={e.name} html={e.description_html} published={e.published} zone={site.zone} />
+  </Base>
+)}
+<style>
+  .status { display: inline-block; margin-block-end: 1rem; font-weight: 600; }
+  .main, .side { display: grid; gap: 1.25rem; min-inline-size: 0; }
+  .side { gap: 1rem; }
+  .facts { display: grid; gap: 0.75rem; margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); }
+  dt { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+  dd { margin: 0.35rem 0 0; font-weight: 500; }
+  .counts { font-size: 0.875rem; margin: 0; }
+</style>

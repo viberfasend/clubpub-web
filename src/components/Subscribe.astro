@@ -1,0 +1,23 @@
+---
+// Spec: §5.1, §6 SubscribeBox
+import { config } from '../lib/env';
+interface Props { path?: string; query?: Record<string, string>; title?: string }
+const { path = '/events', query = {}, title = 'Nichts verpassen' } = Astro.props;
+const qs = new URLSearchParams(query).toString();
+const url = (ext: string) => `${config().publicOrigin}${path}.${ext}${qs ? `?${qs}` : ''}`;
+const ics = url('ics');
+---
+<aside class="panel stack" aria-labelledby="abo">
+  <h2 id="abo">{title}</h2>
+  <p class="muted">Abonniere die Termine in deinem Kalender oder Feedreader. Ohne Konto, ohne Tracking.</p>
+  <div class="row">
+    <a class="btn" href={ics.replace(/^https?:/, 'webcal:')}>Im Kalender abonnieren</a>
+    <a class="btn ghost" href={ics}>.ics</a>
+    <a class="btn ghost" href={url('rss')}>RSS</a>
+  </div>
+</aside>
+<style>
+  h2 { font-size: 1.35rem; }
+  p { margin-block-end: 0; }
+  .row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+</style>

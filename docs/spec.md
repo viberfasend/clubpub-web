@@ -25,6 +25,7 @@ backend spec wins and this document is fixed.
 | Date | Change |
 |---|---|
 | 2026-12-15 | Skeleton: architecture, routes, pages, acceptance criteria (S0). |
+| 2026-12-15 | S1 + S3: fonts decided (UQ-03), terms rendered with markdown-it (`html: false`), theme script is a same-origin file, remote follow errors render on `/folgen` itself. |
 
 ### 0.3 Open questions
 
@@ -34,8 +35,8 @@ backend spec wins and this document is fixed.
 - **UQ-02 Basemap source.** Which PMTiles build and style (Protomaps basemap
   flavour, self-hosted glyphs and sprites) and how the Saarland extract is
   produced and updated. Decide in S2.
-- **UQ-03 Fonts.** Which self-hosted typeface(s) (licence OFL, German glyphs,
-  variable font). Decide in S1.
+- **UQ-03 Fonts.** *Decided 2026-12-15:* Fraunces (headings) and Inter (text),
+  both OFL variable fonts, bundled from `@fontsource-variable`.
 - **UQ-04 Backend OpenAPI gaps.** The served `openapi.json` (backend 0.1.0)
   lists 20 paths; the public read endpoints (`/clubs`, `/clubs/{slug}`,
   `/clubs/{slug}/events`, `/clubs/{slug}/notes`, `/events`, `/events/{uuid}`,
@@ -264,8 +265,8 @@ JS, states. `TODO` marks parts to detail in the page's slice.
   (Mastodon convention, also supported by other servers) [Conv].
 - The UI server makes **no** request to the given server (no SSRF, no
   external requests).
-- Invalid input: form shown again with an error (on the page it came from,
-  via `return` parameter limited to UI paths).
+- Invalid input: status `422`, `/folgen` renders the form again with the
+  entered value and a field error.
 - Enhancement: remember the last server in `localStorage` (only with JS,
   only on the visitor's device).
 
@@ -329,8 +330,8 @@ hidden and `aria-hidden`), verification page.
   statement (only the session cookie after login, plus the flash cookie of
   §2.2 – both strictly necessary). `TODO` (S1): text; needs legal review
   (backend Q-06).
-- `/nutzungsregeln`: `GET /terms`, Markdown rendered on the server (no raw
-  HTML passed through).
+- `/nutzungsregeln`: `GET /terms`, Markdown rendered on the server with
+  markdown-it, `html: false` (no raw HTML passed through).
 - Footer on every page: Impressum, Datenschutz, Nutzungsregeln, source code
   link (`SOURCE_URL`, AGPL), "Betrieben mit ClubPub".
 
@@ -431,8 +432,11 @@ for core content: the core content is the HTML.
 - Light and dark via `prefers-color-scheme`; CSS custom properties (design
   tokens).
 - Optional toggle (enhancement): light / dark / system, stored in
-  `localStorage`, applied before first paint by a tiny inline script (hashed
-  in the CSP). Without JS the system setting applies.
+  `localStorage`, applied before first paint by a tiny blocking script served
+  from the instance (`/theme.js`, allowed by `script-src 'self'`). The header
+  control is a two-state toggle; toggling back to the system value removes
+  the stored override. Without JS the system setting applies and the control
+  is hidden.
 
 ### 7.7 HTTP and caching
 

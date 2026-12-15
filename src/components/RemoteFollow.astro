@@ -1,0 +1,22 @@
+---
+// Spec: §5.7 Remote follow
+interface Props { uri: string; title?: string; button?: string; value?: string; error?: string }
+const { uri, title = 'Folge im Fediverse', button = 'Folgen', value = '', error } = Astro.props;
+---
+<form method="post" action="/folgen" class="panel stack" novalidate>
+  <h2>{title}</h2>
+  <p class="muted">Mit deinem Konto bei Mastodon oder einem anderen Fediverse-Server. Du bestätigst dort.</p>
+  {error && <p class="error" role="alert" id="account-error">{error}</p>}
+  <input type="hidden" name="uri" value={uri} />
+  <input type="hidden" name="button" value={button} />
+  <label class="field">Deine Adresse oder dein Server
+    <input name="account" value={value} placeholder="@du@mastodon.social" required autocapitalize="none" spellcheck="false"
+      aria-invalid={error ? 'true' : undefined} aria-describedby={error ? 'account-error' : undefined} />
+  </label>
+  <button class="btn">{button}</button>
+</form>
+<style>
+  h2 { font-size: 1.35rem; }
+  p.muted { margin-block-end: 0; }
+  .btn { inline-size: 100%; }
+</style>

@@ -1,0 +1,16 @@
+---
+// Spec: §5.14 Legal pages
+import MarkdownIt from 'markdown-it';
+import Base from '../layouts/Base.astro';
+import ErrorView from '../components/ErrorView.astro';
+import { api, load, siteData } from '../lib/load';
+const client = api(Astro);
+const [site, terms] = await Promise.all([siteData(client), load(client.GET('/api/v1/terms'))]);
+const error = terms.error ?? site.error;
+const html = terms.data ? new MarkdownIt({ html: false }).render(terms.data.text) : '';
+---
+{error || !site.instance ? <ErrorView error={error ?? { status: 500, error: 'internal' }} /> : (
+  <Base title="Nutzungsregeln" site={site.instance.name}>
+    <div class="wrap section prose" set:html={html} />
+  </Base>
+)}

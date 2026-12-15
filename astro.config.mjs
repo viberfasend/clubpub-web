@@ -45,7 +45,21 @@ export default defineConfig({
   security: {
     // Form posts from other origins are refused (spec §2.2).
     checkOrigin: true,
+    // Spec: §7.3. Astro adds hashes for its own scripts and styles.
+    csp: {
+      directives: [
+        "default-src 'self'",
+        "img-src 'self' data:",
+        "font-src 'self'",
+        "connect-src 'self'",
+        "worker-src 'self' blob:",
+        "form-action 'self' https:",
+        "base-uri 'self'",
+        "object-src 'none'",
+      ],
+    },
   },
+  devToolbar: { enabled: false },
   vite: {
     server: {
       proxy: Object.fromEntries(

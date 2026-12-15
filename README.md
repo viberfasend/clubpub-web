@@ -17,6 +17,7 @@ headless ActivityPub backend for clubs. Astro with server-side rendering
 | `npm run check` | type check (`astro check`) |
 | `npm run build` / `npm start` | production build / run it (`node dist/server/entry.mjs`) |
 | `npm test` | unit tests (Vitest) |
+| `npm run test:e2e` | Playwright tests; needs the seeded backend on `:8088` (once: `npx playwright install chromium`) |
 | `npm run gen:api` | fetch `openapi.json` from `BACKEND_URL` and regenerate types |
 | `npm run gen:api:types` | regenerate `src/lib/api/schema.d.ts` from the committed `openapi.json` |
 
