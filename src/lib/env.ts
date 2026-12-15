@@ -12,6 +12,7 @@ export function config(): Config {
       PUBLIC_ORIGIN: getSecret('PUBLIC_ORIGIN'),
       SOURCE_URL: getSecret('SOURCE_URL'),
       BACKEND_TIMEOUT_MS: getSecret('BACKEND_TIMEOUT_MS')?.toString(),
+      DEMO_MODE: getSecret('DEMO_MODE'),
     },
     import.meta.env.PROD,
   );

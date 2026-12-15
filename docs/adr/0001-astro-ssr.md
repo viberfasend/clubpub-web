@@ -1,6 +1,6 @@
 # 0001 – Astro with server-side rendering, talking to the backend from the server
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-15
 - Spec: §2, §3, §7; backend spec §2.2, §5.7.4, §5.10.2, §5.10.4, §5.12, Q-05
 - Backend ADRs: 0009 (headless backend, separate UI), 0011 (sessions and CSRF)

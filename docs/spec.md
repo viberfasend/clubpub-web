@@ -25,6 +25,7 @@ backend spec wins and this document is fixed.
 | Date | Change |
 |---|---|
 | 2026-12-15 | Skeleton: architecture, routes, pages, acceptance criteria (S0). |
+| 2026-12-15 | Demo mode `DEMO_MODE` (§7.10), UI-AC29. |
 | 2026-12-15 | Visual identity „Vereinsheim“ (§7.9), regional theme (§7.8), fonts changed (UQ-03), UI-AC28. |
 | 2026-12-15 | S1 + S3: fonts decided (UQ-03), terms rendered with markdown-it (`html: false`), theme script is a same-origin file, remote follow errors render on `/folgen` itself. |
 
@@ -55,6 +56,9 @@ backend spec wins and this document is fixed.
 - **UQ-08 Startup validation.** `astro:env` and the config module validate
   lazily, on the first request; Astro loads middleware lazily too. Decide in
   S7 how the container refuses to start (entry script or healthcheck).
+- **UQ-09 Demo flag in the backend.** *Decided 2026-12-15 with the backend:*
+  no; the demo flag is UI-only (`DEMO_MODE`). Operator text belongs in
+  `[instance] description`.
 - **UQ-06 Source link.** URL of the public repository for the AGPL footer
   link (`SOURCE_URL`); the repository is local only for now.
 
@@ -142,6 +146,7 @@ start on invalid values):
 | `PUBLIC_ORIGIN` | – (required) | public origin = backend `[web] base_url`, e.g. `https://vereine.example` |
 | `SOURCE_URL` | – (required in production) | source code link in the footer (AGPL, backend ADR 0003) |
 | `BACKEND_TIMEOUT_MS` | `5000` | timeout per backend call |
+| `DEMO_MODE` | `false` | `true` marks the instance as a demo with fictional data (§7.10) |
 | `HOST`, `PORT` | `127.0.0.1`, `4321` | listen address (Astro Node adapter) |
 
 Local development (details in `README.md`):
@@ -480,6 +485,22 @@ for core content: the core content is the HTML.
   link to the club pages for pointer users.
 - Buttons and cards: square corners, 2 px ink borders, hard offset shadows.
 
+### 7.10 Demo mode
+
+- With `DEMO_MODE=true` every page shows a banner directly below the header:
+  „Testinstanz: Alle Vereine, Termine und Mitteilungen hier sind fiktiv und
+  dienen nur zum Ausprobieren von ClubPub.“ (`role="note"`, links to the
+  source code when `SOURCE_URL` is set). `/impressum` repeats that the data
+  is fictional.
+- Page titles start with „Demo · “, and every page carries
+  `<meta name="robots" content="noindex">`, so fictional data does not end up
+  in search engines.
+- The flag only changes the UI. Feeds and ActivityPub objects of the backend
+  are not marked. The backend has no notion of a demo (UQ-09).
+- A public demo instance federates its fictional clubs (followable, relay
+  announces). Its seed data must say „fiktiv“ in names or summaries, or the
+  instance must not join a relay (operator task, S7).
+
 ## 8. Acceptance criteria
 
 Each criterion has a Playwright test (e2e, seeded backend) or a Vitest test
@@ -515,6 +536,7 @@ Each criterion has a Playwright test (e2e, seeded backend) or a Vitest test
 | UI-AC25 | Theme follows `prefers-color-scheme`; the toggle overrides it and survives reloads | e2e JS | S1 |
 | UI-AC26 | Registration and email verification work without JS | e2e no-JS | S5 |
 | UI-AC28 | With a regional theme, the start page shows the region outline with one dot per club with coordinates, without JS | e2e no-JS | S1 |
+| UI-AC29 | With `DEMO_MODE=true` every page shows the demo banner, a „Demo · “ title prefix and `noindex`; without it none of these | e2e + unit | S1 |
 | UI-AC27 | Admin can approve, reject, suspend and unsuspend clubs and resolve reports | e2e | S6 |
 
 ## 9. Tests

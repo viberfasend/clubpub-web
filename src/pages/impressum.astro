@@ -3,6 +3,7 @@
 import Base from '../layouts/Base.astro';
 import ErrorView from '../components/ErrorView.astro';
 import { api, load } from '../lib/load';
+import { config } from '../lib/env';
 const { data: i, error } = await load(api(Astro).GET('/api/v1/instance'));
 const l = i?.legal as import('../lib/api/schema').components['schemas']['LegalPublic'] | null | undefined;
 ---
@@ -10,6 +11,7 @@ const l = i?.legal as import('../lib/api/schema').components['schemas']['LegalPu
   <Base title="Impressum" site={i.name}>
     <div class="wrap section prose">
       <h1>Impressum</h1>
+      {config().demo && <blockquote>Dies ist eine Testinstanz. Alle Vereine, Termine und Mitteilungen sind fiktiv; Übereinstimmungen mit echten Vereinen sind zufällig.</blockquote>}
       <h2>Angaben gemäß § 5 DDG</h2>
       <p>{l.operator_name}<br />{l.operator_address}</p>
       {l.operator_representative && <p>Vertreten durch: {l.operator_representative}</p>}

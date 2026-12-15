@@ -169,3 +169,12 @@ test('UI-AC28 start page shows the region map with club dots @nojs', async ({ pa
   await expect(map.locator('.outline')).toHaveCount(1);
   await expect(map.locator('.club-dot')).toHaveCount(clubs.filter((c) => c.location).length);
 });
+
+test('UI-AC29 demo mode marks every page as fictional @nojs', async ({ page, request }) => {
+  for (const p of await allPages(request)) {
+    await page.goto(p);
+    await expect(page.getByRole('note').filter({ hasText: 'Testinstanz' }), p).toBeVisible();
+    await expect(page, p).toHaveTitle(/^Demo · /);
+    await expect(page.locator('meta[name="robots"]'), p).toHaveAttribute('content', 'noindex');
+  }
+});

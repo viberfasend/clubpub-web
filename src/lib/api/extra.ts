@@ -1,4 +1,5 @@
 // Types the backend's OpenAPI document does not provide yet (spec §2.4,
+// TEMPORARY: delete once the backend serves the generated OpenAPI document (UQ-04).
 // UQ-04). The public read endpoints are routed by the backend but missing
 // from `openapi.json`, and request bodies are untyped there. Shapes follow
 // backend spec §5.9.1, §5.10.3 and §5.10.5. Remove entries as the backend

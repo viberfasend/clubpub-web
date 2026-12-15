@@ -9,6 +9,7 @@ describe('parseConfig', () => {
       publicOrigin: 'http://localhost',
       sourceUrl: '',
       backendTimeoutMs: 5000,
+      demo: false,
     });
   });
 
@@ -25,4 +26,12 @@ describe('parseConfig', () => {
   it('rejects a bad timeout', () => {
     expect(() => parseConfig({ PUBLIC_ORIGIN: 'https://x.example', BACKEND_TIMEOUT_MS: '0' }, false)).toThrow(ConfigError);
   });
+});
+
+describe('UI-AC29 DEMO_MODE', () => {
+  const base = { PUBLIC_ORIGIN: 'https://x.example' };
+  it('is off by default', () => expect(parseConfig(base, false).demo).toBe(false));
+  it.each(['true', '1', 'TRUE'])('%s turns it on', (v) => expect(parseConfig({ ...base, DEMO_MODE: v }, false).demo).toBe(true));
+  it.each(['false', '0', ''])('%j leaves it off', (v) => expect(parseConfig({ ...base, DEMO_MODE: v }, false).demo).toBe(false));
+  it('rejects anything else', () => expect(() => parseConfig({ ...base, DEMO_MODE: 'yes please' }, false)).toThrow(ConfigError));
 });

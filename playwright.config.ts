@@ -12,6 +12,6 @@ export default defineConfig({
   webServer: {
     command: 'npm run build && node dist/server/entry.mjs',
     url: 'http://localhost:4322',
-    env: { PORT: '4322', PUBLIC_ORIGIN: 'http://localhost', SOURCE_URL: 'https://example.org/source' },
+    env: { PORT: '4322', PUBLIC_ORIGIN: 'http://localhost', SOURCE_URL: 'https://example.org/source', DEMO_MODE: 'true' },
   },
 });

@@ -30,7 +30,7 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 - [x] German error map – §7.4 (UI-AC03)
 - [x] GitHub Actions CI file (check, build, unit tests, generated types up to date) – §2.4, §9
 - [ ] Startup validation of the configuration (UQ-08) – §3, S7
-- [ ] Owner review of spec skeleton and ADR 0001 (ADR status Proposed → Accepted)
+- [x] ADR 0001 accepted (stack decided by the owner)
 
 ## S1 Public pages
 
@@ -52,6 +52,11 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 - [x] Contrast check of all token pairs in both themes (`npm run test:contrast`, in CI) – §7.2
 - [ ] Regeneration script for the outline lives outside the repo (one-off); add it when a second region is needed – §7.8
 
+## Demo mode
+
+- [x] `DEMO_MODE`: banner, title prefix, noindex, note on /impressum – §7.10 (UI-AC29)
+- [ ] S7: demo seed data says „fiktiv“, or the demo instance stays off the relay – §7.10
+
 ## S3 Fediverse showcase
 
 - [x] Fediverse panel – §6.4 (UI-AC15)
@@ -72,9 +77,10 @@ Detailed when the slice starts (S2, S4–S7).
       Node SSR server), §5.7.4 (Caddy `handle` proxies to the UI server;
       install steps; `trusted_proxies` includes the UI server), change log,
       note in ADR 0009.
-- [ ] OpenAPI document misses the public read endpoints and request body
-      schemas (UQ-04): report as an issue or fix in the backend.
-- [ ] **Bug:** `src/cli.rs` `serve` wraps the whole `axum::serve` future in
+- [~] OpenAPI document misses the public read endpoints and request body
+      schemas (UQ-04): confirmed, the backend session fixes it. Then run
+      `npm run gen:api` and delete the temporary types in `extra.ts`.
+- [~] **Bug** (confirmed, the backend session fixes it): `src/cli.rs` `serve` wraps the whole `axum::serve` future in
       the 10 s drain timeout, so the server stops serving 10 s after start
       (log: "shutdown complete" without a signal). The timeout must start at
       the shutdown signal (backend §5.7.1).

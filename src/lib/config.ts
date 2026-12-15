@@ -10,6 +10,8 @@ export interface Config {
   sourceUrl: string;
   /** Timeout per backend call in milliseconds. */
   backendTimeoutMs: number;
+  /** Demo instance with fictional data (spec §7.10). */
+  demo: boolean;
 }
 
 export class ConfigError extends Error {}
@@ -56,7 +58,13 @@ export function parseConfig(env: Env, production: boolean): Config {
     throw new ConfigError(`BACKEND_TIMEOUT_MS must be a positive integer: ${env.BACKEND_TIMEOUT_MS}`);
   }
 
+  const demoRaw = (env.DEMO_MODE ?? '').trim().toLowerCase();
+  if (!['', 'true', '1', 'false', '0'].includes(demoRaw)) {
+    throw new ConfigError(`DEMO_MODE must be true or false: ${env.DEMO_MODE}`);
+  }
+
   return {
+    demo: demoRaw === 'true' || demoRaw === '1',
     backendUrl: backend.origin + backend.pathname.replace(/\/$/, ''),
     publicOrigin: pub.origin,
     sourceUrl,

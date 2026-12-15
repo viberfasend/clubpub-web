@@ -8,4 +8,4 @@ Decisions about the backend live in the backend repository
 
 | No. | Title | Status |
 |---|---|---|
-| [0001](0001-astro-ssr.md) | Astro with server-side rendering, talking to the backend from the server | Proposed |
+| [0001](0001-astro-ssr.md) | Astro with server-side rendering, talking to the backend from the server | Accepted |
