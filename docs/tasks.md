@@ -29,7 +29,7 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 - [x] API client wrapper (Origin, Content-Type, Cookie, Set-Cookie, XFF, errors) – §2.1 (UI-AC01, UI-AC02)
 - [x] German error map – §7.4 (UI-AC03)
 - [x] GitHub Actions CI file (check, build, unit tests, generated types up to date) – §2.4, §9
-- [ ] Startup validation of the configuration (UQ-08) – §3, S7
+- [x] Startup validation of the configuration (UQ-08) – §3 (UI-AC31)
 - [x] ADR 0001 accepted (stack decided by the owner)
 
 ## S1 Public pages
@@ -67,8 +67,10 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 
 Detailed when the slice starts (S2, S4–S7).
 
-- [ ] S7: `checkOrigin` behind Caddy needs `security.allowedDomains` or
-      equivalent, otherwise form posts are refused in production – §2.2
+- [x] Origin check that works behind a TLS-terminating proxy – §2.2 (UI-AC30)
+- [x] Dockerfile, image workflow (GHCR, SHA tags), `/ui-health`, `docs/deploy.md` – §10 (UI-AC31)
+- [ ] First deployment on vereine.dibbelabb.es (owner) – docs/deploy.md
+- [ ] Image size (436 MB): runtime still carries client-only packages (maplibre-gl, pmtiles); trim when S2 lands – §10
 - [ ] S7: UI-AC07 end to end through Caddy
 
 ## Backend follow-ups (repository `viberfasend/clubpub`, own branch and PR)

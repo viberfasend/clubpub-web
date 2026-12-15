@@ -15,7 +15,7 @@ headless ActivityPub backend for clubs. Astro with server-side rendering
 | `npm ci` | install |
 | `astro dev --background` | dev server on `localhost:4321` (`astro dev stop/status/logs`) |
 | `npm run check` | type check (`astro check`) |
-| `npm run build` / `npm start` | production build / run it (`node dist/server/entry.mjs`) |
+| `npm run build` / `npm start` | production build / run it (validates the environment first) |
 | `npm test` | unit tests (Vitest) |
 | `npm run test:e2e` | Playwright tests; needs the seeded backend on `:8088` (once: `npx playwright install chromium`) |
 | `npm run gen:api` | fetch `openapi.json` from `BACKEND_URL` and regenerate types |
@@ -40,6 +40,8 @@ browser uses Astro on `:4321` while the backend thinks it runs on
 3. Seed: `cargo run --example demo_seed -- <config>` (example from backend
    PR #54 until it is merged).
 4. `cp .env.example .env`, then `astro dev --background`.
+
+Deployment (container image, nginx, rollback): [`docs/deploy.md`](docs/deploy.md).
 
 Production: `[limits] trusted_proxies` of the backend must list Caddy and the
 UI server (spec §2.1).

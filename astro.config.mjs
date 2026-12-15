@@ -45,8 +45,10 @@ export default defineConfig({
     validateSecrets: true,
   },
   security: {
-    // Form posts from other origins are refused (spec §2.2).
-    checkOrigin: true,
+    // Off: behind a TLS-terminating proxy it compares https:// with the
+    // plain-http request URL and refuses every form. src/middleware.ts checks
+    // the origin against PUBLIC_ORIGIN instead (spec §2.2).
+    checkOrigin: false,
     // Spec: §7.3. Astro adds hashes for its own scripts and styles.
     csp: {
       directives: [
