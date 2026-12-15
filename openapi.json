@@ -1,0 +1,1887 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ClubPub",
+    "description": "ActivityPub platform for clubs (spec §5.10)",
+    "license": {
+      "name": "AGPL-3.0-only",
+      "identifier": "AGPL-3.0-only"
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`POST /api/v1/auth/login` – uniform failures for unknown email and wrong\npassword (dummy hash, §5.11.2); `403 email_not_verified` only after the\npassword is correct; lockout → `429 rate_limited` with `Retry-After`.\nSets the `__Host-session` cookie and answers `200 Me`.",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.2, §5.8 AC-20",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "email not verified",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "429": {
+            "description": "locked out",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`POST /api/v1/auth/logout` – deletes the session row, clears the cookie,\n`204` (§5.10.5).",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.2",
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "logged out"
+          },
+          "401": {
+            "description": "no session",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`GET /api/v1/auth/me` – `200 Me` or `401 unauthenticated`\n(§5.10.3, §5.10.5).",
+        "description": "Spec: §5.10.3, §5.10.5",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/categories": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "`GET /api/v1/categories`.",
+        "description": "Spec: §5.10.3, §5.9.6",
+        "operationId": "categories",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CategoryPublic"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/instance": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "`GET /api/v1/instance`.",
+        "description": "Spec: §5.10.3, §5.10.5",
+        "operationId": "instance",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstancePublic"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/club": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`GET /api/v1/me/club` – the own club profile (§5.10.3).",
+        "description": "Spec: §5.10.3, §5.10.5",
+        "operationId": "me_club",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubOwn"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "admin or no club",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`PATCH /api/v1/me/club` – applies the patch via the domain function\n(§5.10.5; `Update{Group}` when a Group field changed).",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.3",
+        "operationId": "patch_club",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubOwn"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "unknown field",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "validation",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/events": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`GET /api/v1/me/events?when=upcoming|past|all` – own events, also past\nones (§5.10.3), newest `start` first, paging.",
+        "description": "Spec: §5.10.3, §5.10.1",
+        "operationId": "me_events",
+        "parameters": [
+          {
+            "name": "when",
+            "in": "query",
+            "description": "upcoming (default), past, all",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_EventOwn"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`POST /api/v1/me/events` – creates an event (§5.10.3): `201` with\n`EventOwn` and a `Location` header (§5.10.5).",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.3",
+        "operationId": "create_me_event",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventOwn"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden / club_suspended",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "validation",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/events/{uuid}": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`GET /api/v1/me/events/{uuid}` – own event; other clubs' → `404`,\ndeleted → `410` (§5.10.3).",
+        "description": "Spec: §5.10.3",
+        "operationId": "me_event_detail",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventOwn"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "410": {
+            "description": "gone",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`DELETE /api/v1/me/events/{uuid}` – `204`; the `Delete` activity goes out\nvia the delivery worker (§5.11.3).",
+        "description": "Spec: §5.10.3, §5.11.3",
+        "operationId": "delete_me_event",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "deleted"
+          },
+          "404": {
+            "description": "not found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "410": {
+            "description": "gone",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`PATCH /api/v1/me/events/{uuid}` – merge of the changed fields\n(§5.10.5; `409 invalid_state` on cancelled/deleted, §5.11.3).",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.3",
+        "operationId": "patch_me_event",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventOwn"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "409": {
+            "description": "invalid state",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "validation",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/events/{uuid}/cancel": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`POST /api/v1/me/events/{uuid}/cancel` – `200` with the cancelled\n`EventOwn` (§5.10.3).",
+        "description": "Spec: §5.10.3, §5.11.3",
+        "operationId": "cancel_me_event",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventOwn"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "409": {
+            "description": "invalid state",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/export": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`GET /api/v1/me/export` – one JSON document with the account, the club\nprofile, all events and notes (plain-text source and generated HTML) and\nthe follower count; follower URIs are not exported (third-party data,\n§5.13.2). At most once per hour per account → else `429`.",
+        "description": "Spec: §5.10.3, §5.13.2",
+        "operationId": "export",
+        "responses": {
+          "200": {
+            "description": "export document",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "429": {
+            "description": "at most once per hour",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/notes": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`GET /api/v1/me/notes` – own announcements, newest `published` first,\ndeleted excluded, paging (§5.10.3).",
+        "description": "Spec: §5.10.3, §5.10.1",
+        "operationId": "me_notes",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_NoteOwn"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`POST /api/v1/me/notes` – `201` with `NoteOwn` and a `Location` header.",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.3",
+        "operationId": "create_me_note",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteOwn"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/notes/{uuid}": {
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`DELETE /api/v1/me/notes/{uuid}` – `204` (§5.10.3).",
+        "description": "Spec: §5.10.3, §5.11.3",
+        "operationId": "delete_me_note",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "deleted"
+          },
+          "404": {
+            "description": "not found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "410": {
+            "description": "gone",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/password": {
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`PUT /api/v1/me/password` – verifies the current password, applies the\npassword policy to the new one (§5.11.2) and revokes all other sessions;\n`204`.",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.2",
+        "operationId": "change_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "changed"
+          },
+          "401": {
+            "description": "wrong current password",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "policy",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/openapi.json": {
+      "get": {
+        "tags": [],
+        "summary": "`GET /api/v1/openapi.json` – the OpenAPI 3.1 document (AC-17).",
+        "description": "Spec: §5.10.1, §5.8 AC-17",
+        "operationId": "openapi_json",
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.1 document",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/terms": {
+      "get": {
+        "tags": [
+          "legal"
+        ],
+        "summary": "`GET /api/v1/terms` – `{version, text}` of the terms of use (§5.13);\n`404` when no `[legal] terms_path` is configured.",
+        "description": "Spec: §5.10.3, §5.13",
+        "operationId": "terms",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Declaration"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no terms configured",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Address": {
+        "type": "object",
+        "description": "`Address` payload (§5.10.5).\n\nSpec: §5.10.5",
+        "properties": {
+          "locality": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "postal_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "street": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CategoryPublic": {
+        "type": "object",
+        "description": "`GET /api/v1/categories` – one `CategoryPublic` per §5.9.6 row, label in\nthe instance language (§5.14).\n\nSpec: §5.10.3, §5.9.6",
+        "required": [
+          "slug",
+          "label",
+          "mobilizon_id"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "mobilizon_id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          }
+        }
+      },
+      "ClubOwn": {
+        "type": "object",
+        "description": "`ClubOwn` (§5.10.5) = `ClubPublic` plus `summary` (plain-text source),\n`status`, `status_reason?`, `discoverable`, `approved_at?`.\n\nSpec: §5.10.5",
+        "required": [
+          "slug",
+          "handle",
+          "name",
+          "ap_id",
+          "url",
+          "summary",
+          "summary_html",
+          "category",
+          "address",
+          "follower_count",
+          "upcoming_event_count",
+          "status",
+          "discoverable",
+          "created_at"
+        ],
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "ap_id": {
+            "type": "string"
+          },
+          "approved_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "discoverable": {
+            "type": "boolean"
+          },
+          "follower_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "legal_form": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Location"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "register_court": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "register_nr": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "status_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "summary_html": {
+            "type": "string"
+          },
+          "upcoming_event_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "url": {
+            "type": "string"
+          },
+          "website": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ClubPublic": {
+        "type": "object",
+        "description": "`ClubPublic` (§5.10.5).\n\nSpec: §5.10.3, §5.10.5",
+        "required": [
+          "slug",
+          "handle",
+          "name",
+          "ap_id",
+          "url",
+          "summary_html",
+          "category",
+          "address",
+          "follower_count",
+          "upcoming_event_count",
+          "created_at"
+        ],
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "ap_id": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "follower_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "legal_form": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Location"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "register_court": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "register_nr": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "summary_html": {
+            "type": "string"
+          },
+          "upcoming_event_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "url": {
+            "type": "string"
+          },
+          "website": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ClubRef": {
+        "type": "object",
+        "description": "`ClubRef` (§5.10.5): `slug`, `name`, `url` (web UI), `handle`\n(`@slug@domain`).\n\nSpec: §5.10.5",
+        "required": [
+          "slug",
+          "name",
+          "url",
+          "handle"
+        ],
+        "properties": {
+          "handle": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "Declaration": {
+        "type": "object",
+        "description": "Self-declaration `{version, text}` (§5.11.1); version = first 12 hex\ndigits of the SHA-256 of the text.\n\nSpec: §5.11.1, §5.13",
+        "required": [
+          "version",
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "EventLocation": {
+        "type": "object",
+        "description": "The `location` object of `EventPublic` with the club fallback applied\nand the sources marked (§5.10.5, §5.11.6).\n\nSpec: §5.10.5, §5.11.6",
+        "required": [
+          "address",
+          "address_source"
+        ],
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "address_source": {
+            "type": "string"
+          },
+          "coordinates_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Location"
+              }
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "EventOwn": {
+        "type": "object",
+        "description": "`EventOwn` (§5.10.5) = `EventPublic` plus `description` (plain text),\n`sequence`, `deleted?`.\n\nSpec: §5.10.5",
+        "required": [
+          "uuid",
+          "ap_id",
+          "url",
+          "club",
+          "name",
+          "description",
+          "description_html",
+          "category",
+          "all_day",
+          "start",
+          "start_local",
+          "timezone",
+          "status",
+          "location",
+          "published",
+          "sequence",
+          "likes_count",
+          "announces_count"
+        ],
+        "properties": {
+          "all_day": {
+            "type": "boolean"
+          },
+          "announces_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ap_id": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "category_own": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "club": {
+            "$ref": "#/components/schemas/ClubRef"
+          },
+          "deleted": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "description_html": {
+            "type": "string"
+          },
+          "end": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "likes_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "location": {
+            "$ref": "#/components/schemas/EventLocation"
+          },
+          "name": {
+            "type": "string"
+          },
+          "published": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "start": {
+            "type": "string"
+          },
+          "start_local": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "updated": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "uuid": {
+            "type": "string"
+          }
+        }
+      },
+      "EventPublic": {
+        "type": "object",
+        "description": "`EventPublic` (§5.10.5), with `address_source`/`coordinates_source`\n(§5.11.6).\n\nSpec: §5.10.5",
+        "required": [
+          "uuid",
+          "ap_id",
+          "url",
+          "club",
+          "name",
+          "description_html",
+          "category",
+          "all_day",
+          "start",
+          "start_local",
+          "timezone",
+          "status",
+          "location",
+          "published",
+          "likes_count",
+          "announces_count"
+        ],
+        "properties": {
+          "all_day": {
+            "type": "boolean"
+          },
+          "announces_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ap_id": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "category_own": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "club": {
+            "$ref": "#/components/schemas/ClubRef"
+          },
+          "description_html": {
+            "type": "string"
+          },
+          "end": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "likes_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "location": {
+            "$ref": "#/components/schemas/EventLocation"
+          },
+          "name": {
+            "type": "string"
+          },
+          "published": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "start_local": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "updated": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "uuid": {
+            "type": "string"
+          }
+        }
+      },
+      "InstancePublic": {
+        "type": "object",
+        "description": "`GET /api/v1/instance` – instance metadata (§5.10.3): name,\ndescription, domain, region, `bbox`, `registration_open`, legal data\nfrom `[legal]` (added in phase C), `smtp_enabled`, and the self-declaration\n(`{version, text}`; until `[legal] declaration_path` exists, the\nbuilt-in text of the instance locale, §5.11.1).\n\nSpec: §5.10.3, §5.10.5, §5.11.1, §5.14",
+        "required": [
+          "name",
+          "description",
+          "domain",
+          "registration_open",
+          "language",
+          "timezone",
+          "smtp_enabled",
+          "declaration"
+        ],
+        "properties": {
+          "bbox": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "declaration": {
+            "$ref": "#/components/schemas/Declaration"
+          },
+          "description": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "legal": {},
+          "name": {
+            "type": "string"
+          },
+          "region": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "registration_open": {
+            "type": "boolean"
+          },
+          "smtp_enabled": {
+            "type": "boolean"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        }
+      },
+      "LegalPublic": {
+        "type": "object",
+        "description": "`LegalPublic` for the OpenAPI document (§5.10.3).\n\nSpec: §5.10.3",
+        "required": [
+          "operator_name",
+          "operator_address",
+          "operator_email",
+          "operator_representative"
+        ],
+        "properties": {
+          "operator_address": {
+            "type": "string"
+          },
+          "operator_email": {
+            "type": "string"
+          },
+          "operator_name": {
+            "type": "string"
+          },
+          "operator_representative": {
+            "type": "string"
+          },
+          "terms_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Location": {
+        "type": "object",
+        "description": "`Location` payload (§5.10.5): `lat` and `lon`, both or none (§5.11.6).\n\nSpec: §5.10.5, §5.11.6",
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "properties": {
+          "lat": {
+            "type": "number",
+            "format": "double"
+          },
+          "lon": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "LoginInput": {
+        "type": "object",
+        "description": "`POST /api/v1/auth/login` body (§5.10.5). Unknown fields → `400\nunknown_field` (deny_unknown_fields + the §5.10.1 mapping).\n\nSpec: §5.10.5",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Me": {
+        "type": "object",
+        "description": "`Me` payload (§5.10.5): account, role, club slug and status.\n\nSpec: §5.10.5",
+        "required": [
+          "email",
+          "email_verified",
+          "is_admin"
+        ],
+        "properties": {
+          "club": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MeClub"
+              }
+            ]
+          },
+          "email": {
+            "type": "string"
+          },
+          "email_verified": {
+            "type": "boolean"
+          },
+          "is_admin": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MeClub": {
+        "type": "object",
+        "description": "The club part of [`Me`].\n\nSpec: §5.10.5",
+        "required": [
+          "slug",
+          "name",
+          "status"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "NoteInput": {
+        "type": "object",
+        "description": "`NoteInput` (§5.10.5): `content`, 1–500 characters.\n\nSpec: §5.10.5",
+        "required": [
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "NoteOwn": {
+        "type": "object",
+        "description": "`NoteOwn` (§5.10.5) = `NotePublic` plus `content` (plain text).\n\nSpec: §5.10.5",
+        "required": [
+          "uuid",
+          "ap_id",
+          "url",
+          "club",
+          "content",
+          "content_html",
+          "published",
+          "likes_count",
+          "announces_count"
+        ],
+        "properties": {
+          "announces_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ap_id": {
+            "type": "string"
+          },
+          "club": {
+            "$ref": "#/components/schemas/ClubRef"
+          },
+          "content": {
+            "type": "string"
+          },
+          "content_html": {
+            "type": "string"
+          },
+          "likes_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "published": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "uuid": {
+            "type": "string"
+          }
+        }
+      },
+      "NotePublic": {
+        "type": "object",
+        "description": "`NotePublic` (§5.10.5).\n\nSpec: §5.10.5",
+        "required": [
+          "uuid",
+          "ap_id",
+          "url",
+          "club",
+          "content_html",
+          "published",
+          "likes_count",
+          "announces_count"
+        ],
+        "properties": {
+          "announces_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ap_id": {
+            "type": "string"
+          },
+          "club": {
+            "$ref": "#/components/schemas/ClubRef"
+          },
+          "content_html": {
+            "type": "string"
+          },
+          "likes_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "published": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "uuid": {
+            "type": "string"
+          }
+        }
+      },
+      "Page_EventOwn": {
+        "type": "object",
+        "description": "Paged list response (§5.10.1): `{\"items\", \"page\", \"per_page\", \"total\"}`.\n\nSpec: §5.10.1",
+        "required": [
+          "items",
+          "page",
+          "per_page",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "`EventOwn` (§5.10.5) = `EventPublic` plus `description` (plain text),\n`sequence`, `deleted?`.\n\nSpec: §5.10.5",
+              "required": [
+                "uuid",
+                "ap_id",
+                "url",
+                "club",
+                "name",
+                "description",
+                "description_html",
+                "category",
+                "all_day",
+                "start",
+                "start_local",
+                "timezone",
+                "status",
+                "location",
+                "published",
+                "sequence",
+                "likes_count",
+                "announces_count"
+              ],
+              "properties": {
+                "all_day": {
+                  "type": "boolean"
+                },
+                "announces_count": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "ap_id": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "category_own": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "club": {
+                  "$ref": "#/components/schemas/ClubRef"
+                },
+                "deleted": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": "string"
+                },
+                "description_html": {
+                  "type": "string"
+                },
+                "end": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "end_local": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "likes_count": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "location": {
+                  "$ref": "#/components/schemas/EventLocation"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "published": {
+                  "type": "string"
+                },
+                "sequence": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "start": {
+                  "type": "string"
+                },
+                "start_local": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "timezone": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": "string"
+                },
+                "uuid": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "per_page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "Page_NoteOwn": {
+        "type": "object",
+        "description": "Paged list response (§5.10.1): `{\"items\", \"page\", \"per_page\", \"total\"}`.\n\nSpec: §5.10.1",
+        "required": [
+          "items",
+          "page",
+          "per_page",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "`NoteOwn` (§5.10.5) = `NotePublic` plus `content` (plain text).\n\nSpec: §5.10.5",
+              "required": [
+                "uuid",
+                "ap_id",
+                "url",
+                "club",
+                "content",
+                "content_html",
+                "published",
+                "likes_count",
+                "announces_count"
+              ],
+              "properties": {
+                "announces_count": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "ap_id": {
+                  "type": "string"
+                },
+                "club": {
+                  "$ref": "#/components/schemas/ClubRef"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "content_html": {
+                  "type": "string"
+                },
+                "likes_count": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "published": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "uuid": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "per_page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "Page_Value": {
+        "type": "object",
+        "description": "Paged list response (§5.10.1): `{\"items\", \"page\", \"per_page\", \"total\"}`.\n\nSpec: §5.10.1",
+        "required": [
+          "items",
+          "page",
+          "per_page",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {}
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "per_page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "PasswordChange": {
+        "type": "object",
+        "description": "`PUT /api/v1/me/password` body (§5.10.5): `current`, `new`.\n\nSpec: §5.10.5, §5.11.2",
+        "required": [
+          "current",
+          "new"
+        ],
+        "properties": {
+          "current": {
+            "type": "string"
+          },
+          "new": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

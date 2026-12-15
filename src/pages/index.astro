@@ -1,0 +1,31 @@
+---
+// Placeholder until S1 (spec §5.1). Proves the server reaches the backend.
+import { backendFor, toApiError, unavailableError } from '../lib/api';
+import { errorMessage } from '../lib/i18n/errors';
+
+const backend = backendFor(Astro);
+let name = 'ClubPub';
+let problem: string | null = null;
+try {
+  const { data, error, response } = await backend.api.GET('/api/v1/instance');
+  if (data) name = data.name;
+  else problem = errorMessage(toApiError(response, error));
+} catch (e) {
+  problem = errorMessage(unavailableError(e));
+}
+---
+
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width" />
+    <title>{name}</title>
+  </head>
+  <body>
+    <main>
+      <h1>{name}</h1>
+      {problem && <p role="alert">{problem}</p>}
+    </main>
+  </body>
+</html>

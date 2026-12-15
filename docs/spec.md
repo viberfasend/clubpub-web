@@ -1,0 +1,490 @@
+# ClubPub web UI – Specification
+
+Reference web UI for ClubPub. It renders the pages a ClubPub instance needs
+(backend spec §5.10.4) and doubles as a showcase of the Fediverse side of
+ClubPub.
+
+"Backend §x" refers to `docs/spec.md` of the backend repository
+(`viberfasend/clubpub`). This document says what the UI does; the backend spec
+says what the API, the feeds and the protocol do. Where they disagree, the
+backend spec wins and this document is fixed.
+
+## 0. About this document
+
+### 0.1 Markers
+
+- `UI-ACxx` – acceptance criterion (§8). Each one has a test named after it.
+- **Slice** – the delivery slice (S0–S7, `docs/tasks.md`) that builds a page
+  or feature.
+- *Pilot* / *MVP* – what the backend pilot (backend §4.1) supports. Pages for
+  endpoints that do not exist yet are specified but built in later slices.
+- `TODO` – a section that is still a skeleton.
+
+### 0.2 Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-15 | Skeleton: architecture, routes, pages, acceptance criteria (S0). |
+
+### 0.3 Open questions
+
+- **UQ-01 Health endpoint.** Caddy routes `/healthz` to the backend. The UI
+  container needs its own check; proposal `GET /_ui/healthz` (not linked,
+  `200 ok`, no backend call). Decide in S7.
+- **UQ-02 Basemap source.** Which PMTiles build and style (Protomaps basemap
+  flavour, self-hosted glyphs and sprites) and how the Saarland extract is
+  produced and updated. Decide in S2.
+- **UQ-03 Fonts.** Which self-hosted typeface(s) (licence OFL, German glyphs,
+  variable font). Decide in S1.
+- **UQ-04 Backend OpenAPI gaps.** The served `openapi.json` (backend 0.1.0)
+  lists 20 paths; the public read endpoints (`/clubs`, `/clubs/{slug}`,
+  `/clubs/{slug}/events`, `/clubs/{slug}/notes`, `/events`, `/events/{uuid}`,
+  `/notes/{uuid}`) are routed but missing from the document (the
+  `#[openapi(paths(…))]` list in `src/api/mod.rs` is out of step with the
+  router). Their response schemas are present. Request bodies are untyped
+  (`unknown`; no `EventInput`, `ClubPatch` schemas). Until the backend fixes
+  it, the client types those by hand in `src/lib/api/extra.ts` (§2.4).
+- **UQ-05 Fediverse fetch through `BACKEND_URL`.** The Fediverse panel (§5.4)
+  fetches AS2 objects from the backend's internal address. Check in S3 that
+  the backend answers independent of the `Host` header.
+- **UQ-07 Form of address.** Draft texts use „du“. Clubs may expect „Sie“.
+  Decide before S1 texts.
+- **UQ-08 Startup validation.** `astro:env` and the config module validate
+  lazily, on the first request; Astro loads middleware lazily too. Decide in
+  S7 how the container refuses to start (entry script or healthcheck).
+- **UQ-06 Source link.** URL of the public repository for the AGPL footer
+  link (`SOURCE_URL`); the repository is local only for now.
+
+## 1. Scope
+
+- Public pages: start page with event list, filters and map; club, event and
+  announcement pages; club and event lists; legal pages.
+- Showcase: Fediverse panel (AS2 JSON plus rendered preview), remote follow,
+  calendar and feed subscriptions, handle copy.
+- Club area after login: profile (with map picker), events, announcements,
+  password.
+- Later, as the backend gains the endpoints: registration, password reset,
+  inbox, report form, admin pages (backend §4.1 "Deferred to the MVP").
+- Not in scope: anything the backend does not offer; geocoding (backend
+  §5.11.6); analytics; third-party embeds.
+
+## 2. Architecture
+
+Decision and alternatives: ADR 0001. Summary:
+
+- Astro in server mode, `@astrojs/node` standalone. Every page is rendered on
+  the server; client JS is optional enhancement, except the map.
+- Caddy routes the backend paths (backend §5.2, §5.7.4) to the backend and
+  everything else to the UI server.
+
+### 2.1 Backend client
+
+One module (`src/lib/api/`) makes every call to the backend. Rules:
+
+| Rule | Why |
+|---|---|
+| Base URL `BACKEND_URL` (internal) | UI and backend may run in different containers |
+| Non-GET: `Origin: PUBLIC_ORIGIN` | backend CSRF check (backend §5.10.2) |
+| Non-GET: `Content-Type: application/json`; `PATCH`: `application/merge-patch+json`; also with an empty body | backend CSRF check |
+| `Cookie` of the browser request forwarded unchanged | session (backend §5.11.2) |
+| every `Set-Cookie` of the response passed to the browser response unchanged | login, logout, session renewal |
+| `X-Forwarded-For` = incoming value plus `, <peer address>` (or just the peer address) | rate limits per visitor (backend §5.12) |
+| `Accept: application/json`, timeout `BACKEND_TIMEOUT_MS` (default 5000), `redirect: "manual"` | predictable errors |
+| errors parsed into `{status, error, message, fields}` (backend §5.10.1) | §7.4 |
+| backend unreachable or `5xx` → error page 503 / 500 (§5.12) | |
+
+Responses that depend on the session are never cached by the UI.
+
+### 2.2 Forms
+
+- Every action is an HTML `<form method="post">` to an Astro route,
+  `application/x-www-form-urlencoded`. Astro's `security.checkOrigin` stays on.
+- Success: `303 See Other` to the result page (POST/redirect/GET) with a
+  one-shot flash message (cookie `flash`, `HttpOnly; SameSite=Lax; Path=/;
+  Max-Age=60`, set only after a form post – anonymous readers still get no
+  cookie, backend §5.13.1).
+- Failure: the form is rendered again with the entered values (never
+  passwords), status `422` (validation) or the API's status, an error summary
+  at the top (`role="alert"`, links to the fields) and per-field messages tied
+  with `aria-describedby` and `aria-invalid="true"`.
+- Field names in forms follow the API field names; nested fields use dotted
+  names (`address.postal_code`) so backend field codes map one to one.
+
+### 2.3 Links
+
+- Links to clubs, events and announcements are `new URL(item.url).pathname`
+  of the API payload (`ClubRef.url`, `EventPublic.url`, …). The UI never
+  builds these paths itself except in route definitions (§4).
+- Feed and protocol links (`.ics`, `.rss`, AS2 ids) are absolute on
+  `PUBLIC_ORIGIN`; `webcal://` links replace the scheme of the `.ics` URL.
+
+### 2.4 API types
+
+- `openapi.json` (repository root) is pinned to a backend version (its
+  `info.version`). `npm run gen:api` fetches it from `BACKEND_URL` and
+  regenerates `src/lib/api/schema.d.ts`; `npm run gen:api:types` only
+  regenerates the types. CI regenerates and fails on a diff.
+- Endpoints missing from the document (UQ-04) are typed in
+  `src/lib/api/extra.ts` using `components["schemas"]`; that file shrinks as
+  the backend document is fixed.
+
+## 3. Configuration and local development
+
+Environment variables (read once at start, validated, the server refuses to
+start on invalid values):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BACKEND_URL` | `http://127.0.0.1:8088` | backend base URL as seen from the UI server |
+| `PUBLIC_ORIGIN` | – (required) | public origin = backend `[web] base_url`, e.g. `https://vereine.example` |
+| `SOURCE_URL` | – (required in production) | source code link in the footer (AGPL, backend ADR 0003) |
+| `BACKEND_TIMEOUT_MS` | `5000` | timeout per backend call |
+| `HOST`, `PORT` | `127.0.0.1`, `4321` | listen address (Astro Node adapter) |
+
+Local development (details in `README.md`):
+
+- Backend from `viberfasend/clubpub` on `127.0.0.1:8088`, `debug = true`,
+  `domain = "localhost"`, `[web] base_url = "http://localhost"` and the German
+  `[web]` paths of §4, Saarland `[instance]` values, seeded with the backend's
+  `demo_seed` example.
+- `astro dev` on `localhost:4321` with a Vite proxy for the backend paths of
+  §2 to `127.0.0.1:8088`, so browser-side requests stay same-origin
+  (CSRF passes through `Sec-Fetch-Site: same-origin`).
+- `PUBLIC_ORIGIN=http://localhost` matches the backend's `base_url`, so
+  server-side non-GET calls pass the `Origin` check.
+
+## 4. Routes
+
+Every UI route, the backend `[web]` key it must match (backend §5.7.2), and
+the slice that builds it. Paths are the German pilot values; they are the
+only place where UI paths are written down in code (`src/lib/routes.ts`).
+
+| Route | `[web]` key | Page (§5) | Slice |
+|---|---|---|---|
+| `/` | – | Start page §5.1 | S1 |
+| `/termine` | – | Event list §5.2 | S1 |
+| `/vereine` | – | Club list §5.3 | S1 |
+| `/verein/{slug}` | `club` | Club page §5.4 | S1, S3 |
+| `/termin/{uuid}` | `event` | Event page §5.5 | S1, S3 |
+| `/mitteilung/{uuid}` | `note` | Announcement page §5.6 | S1, S3 |
+| `POST /folgen` | – | Remote follow §5.7 | S3 |
+| `/anmelden` | `login` | Login §5.8 | S4 |
+| `POST /abmelden` | – | Logout §5.8 | S4 |
+| `/passwort-vergessen` | `forgot_password` | Forgot password §5.9 | S4 (pilot: notice), S5 |
+| `/passwort-zuruecksetzen?token=` | `reset_password` | Reset password §5.9 | S5 |
+| `/registrieren` | – | Registration §5.10 | S5 |
+| `/registrieren/bestaetigen?token=` | `verify_email` | Email verification §5.10 | S5 |
+| `/verwaltung` | – | Club area overview §5.11 | S4 |
+| `/verwaltung/profil` | – | Club profile §5.11 | S4 |
+| `/verwaltung/termine`, `/neu`, `/{uuid}` | – | Club events §5.11 | S4 |
+| `/verwaltung/mitteilungen`, `/neu` | – | Club announcements §5.11 | S4 |
+| `/verwaltung/passwort` | – | Password change §5.11 | S4 |
+| `/admin`, `/admin/vereine`, `/admin/vereine/{id}` | `admin_club` | Admin §5.13 | S6 |
+| `/admin/meldungen` | `admin_reports` | Admin reports §5.13 | S6 |
+| `/impressum` | – | Impressum §5.14 | S1 |
+| `/datenschutz` | – | Privacy notice §5.14 | S1 |
+| `/nutzungsregeln` | – | Terms of use §5.14 | S1 |
+| any other | – | 404 §5.12 | S1 |
+
+## 5. Pages
+
+Each page: data (API calls), content, behaviour without JS, enhancement with
+JS, states. `TODO` marks parts to detail in the page's slice.
+
+### 5.1 Start page `/`
+
+- Data: `GET /instance`, `GET /events` (next 10, §5.9.1 parameters from the
+  query string), `GET /clubs` (up to 12), `GET /categories`.
+- Hero: instance name and description, region.
+- Filter form (`method="get"`, action `/termine`): category, place, from, to.
+  Plain links/forms only.
+- Next events (event cards, §6), link "Alle Termine".
+- Map (§5.15) as an island next to or above the list; without JS a short
+  note that the list is the full content.
+- Club cards, link "Alle Vereine".
+- Subscribe block: `events.ics`, `webcal://`, `events.rss`.
+
+### 5.2 Event list `/termine`
+
+- Data: `GET /events` with `category`, `place`, `from`, `to`, `q`, `page`.
+  Filter values are passed through unchanged; `400 invalid_parameter` shows
+  the form with field errors (§7.4), not an error page.
+- Grouped by day (instance timezone), paged with links (`rel="next"`/`prev"`).
+- Subscribe block for the current filter (same query on `.ics`/`.rss`,
+  backend §5.9.1).
+- This list is the no-JS equivalent of the map (backend §5.10.4).
+
+### 5.3 Club list `/vereine`
+
+- Data: `GET /clubs` with `category`, `place`, `q`, `page`.
+- Club cards, paged.
+
+### 5.4 Club page `/verein/{slug}`
+
+- Data: `GET /clubs/{slug}`, `/clubs/{slug}/events`, `/clubs/{slug}/notes`.
+- Header: name, category, locality, handle `@slug@domain` with copy button
+  (enhancement; without JS the handle is selectable text), follower count.
+- Follow box: remote follow form (§5.7), subscribe links (`/v/{slug}.ics`,
+  `webcal://`, `/v/{slug}.rss`).
+- Summary (`summary_html`, already sanitized by the backend), website,
+  address, register data (legal form, number, court – backend §5.13.1).
+- Upcoming events, announcements.
+- Fediverse panel (§6.4) for the `Group` object.
+- States: `404` → 404 page; suspended (`403 club_suspended` from the API) →
+  notice page "Dieser Verein ist vorübergehend gesperrt." with status 403;
+  deleted (`410`) → 410 page.
+
+### 5.5 Event page `/termin/{uuid}`
+
+- Data: `GET /events/{uuid}`.
+- Name, status badge (abgesagt, verschoben – with the old date if given),
+  date line (all-day, multi-day, time zone if it differs from the instance),
+  place (name, address, "Ort des Vereins" when `address_source = club`),
+  category, club (link), description, like and boost counts.
+- Small static map? `TODO` (S2: only with JS; without JS an address line).
+- Add to calendar: club `.ics`/`webcal://` (single-event `.ics` does not exist
+  in the backend – `TODO` decide whether to ask for it).
+- "Im Fediverse öffnen" (remote interaction, §5.7) and Fediverse panel.
+- States: `404`, `410` (deleted: "Dieser Termin wurde gelöscht."), cancelled
+  and postponed shown prominently.
+
+### 5.6 Announcement page `/mitteilung/{uuid}`
+
+- Data: `GET /notes/{uuid}`. Content, club, date, counts, Fediverse panel,
+  remote interaction. States as §5.5.
+
+### 5.7 Remote follow and interaction `POST /folgen`
+
+- Form fields: `account` (handle `@user@server`, `user@server`, or a server
+  name), `uri` (the `ap_id` to follow or open; hidden).
+- The server name is taken from the input, lower-cased, checked as a host
+  name (no scheme, path, port or IP literal; IDN converted to punycode).
+- `uri` must start with `PUBLIC_ORIGIN` + `/v/`, `/e/` or `/n/`.
+- Success: `303` to `https://{server}/authorize_interaction?uri={uri}`
+  (Mastodon convention, also supported by other servers) [Conv].
+- The UI server makes **no** request to the given server (no SSRF, no
+  external requests).
+- Invalid input: form shown again with an error (on the page it came from,
+  via `return` parameter limited to UI paths).
+- Enhancement: remember the last server in `localStorage` (only with JS,
+  only on the visitor's device).
+
+### 5.8 Login and logout
+
+- `/anmelden`: email, password. `POST /auth/login`; on success relay
+  `Set-Cookie`, `303` to `/verwaltung` (or `/admin` for admins). Errors:
+  `invalid_credentials`, `email_not_verified`, `rate_limited` (with
+  `Retry-After` in words).
+- `POST /abmelden`: `POST /auth/logout`, relay `Set-Cookie`, `303` to `/`.
+- The header shows "Anmelden" or the club name and "Abmelden" (a form
+  button), based on `GET /auth/me` (only when a session cookie is present, so
+  anonymous page views cost no extra call).
+
+### 5.9 Password forgotten / reset
+
+- Pilot: `/passwort-vergessen` explains that the operator resets passwords
+  (contact from `/instance`). MVP: form → `POST /auth/password/forgot`,
+  always the same confirmation.
+- `/passwort-zuruecksetzen?token=`: new password twice → `POST
+  /auth/password/reset`. `TODO` (S5).
+
+### 5.10 Registration
+
+`TODO` (S5): form per backend §5.11.1 (declaration and terms text and
+versions from `/instance` and `/terms`, honeypot `website_url` visually
+hidden and `aria-hidden`), verification page.
+
+### 5.11 Club area `/verwaltung…`
+
+- Requires a session (`GET /auth/me`); otherwise `303` to `/anmelden?next=`.
+- Overview: club status (pending, rejected, suspended with reason – read-only
+  notice), next events, quick actions.
+- Profile: all `ClubPatch` fields; location picked on the map (§5.15) or
+  entered as latitude/longitude (no-JS); `discoverable`.
+- Events: list (`when=upcoming|past|all`), create, edit, cancel (confirm
+  step without JS: a second page), delete (confirm step). Postpone = edit
+  with `status=postponed`. Field rules and errors per backend §5.10.5.
+- Announcements: list, create (500 characters, counter as enhancement),
+  delete.
+- Password change: current, new, repeat.
+- Data export: link to `GET /api/v1/me/export` (download).
+- `TODO` (S4): exact layouts and messages.
+
+### 5.12 Error pages
+
+- 404, 410, 403 (suspended), 500, 503 (backend unreachable): German text,
+  link to the start page, same layout. Correct HTTP status.
+
+### 5.13 Admin
+
+`TODO` (S6), once the admin API exists (backend §5.10.3 Admin).
+
+### 5.14 Legal pages
+
+- `/impressum`: operator name, address, email, representative from
+  `GET /instance` `legal` (backend §5.13.1).
+- `/datenschutz`: controller from `legal`; fixed German text for purposes,
+  legal bases, recipients (federated servers, copies cannot be recalled),
+  retention (backend §5.13.2 table), rights, supervisory authority, cookie
+  statement (only the session cookie after login, plus the flash cookie of
+  §2.2 – both strictly necessary). `TODO` (S1): text; needs legal review
+  (backend Q-06).
+- `/nutzungsregeln`: `GET /terms`, Markdown rendered on the server (no raw
+  HTML passed through).
+- Footer on every page: Impressum, Datenschutz, Nutzungsregeln, source code
+  link (`SOURCE_URL`, AGPL), "Betrieben mit ClubPub".
+
+### 5.15 Map
+
+`TODO` (S2): MapLibre island; self-hosted PMTiles, style, glyphs, sprites;
+points from `/map.geojson` with the current filter; clusters; popups link to
+the club/event pages; keyboard operable; the list next to it stays the
+primary content. Map picker for the club area.
+
+## 6. Components
+
+| Component | Used on | Notes |
+|---|---|---|
+| Layout | all | skip link, header (instance name, nav, login state), `main`, footer (§5.14) |
+| EventCard | lists | date block, name, club, place, status badge |
+| ClubCard | lists | name, category, locality, upcoming count |
+| FilterForm | `/`, `/termine`, `/vereine` | GET form; categories from `/categories` |
+| Pagination | lists | links with `rel`, `aria-current="page"` |
+| SubscribeBox | `/`, `/termine`, club | `.ics`, `webcal://`, `.rss`, copy buttons |
+| FediversePanel | club, event, note | §6.4 |
+| RemoteFollowForm | club, event, note | §5.7 |
+| FormField, ErrorSummary | all forms | §2.2, §7.2 |
+| Flash | all | one-shot message after a form post |
+| ThemeToggle | header | enhancement, §7.6 |
+| MapIsland | `/`, club area | §5.15 |
+
+### 6.4 Fediverse panel ("So sieht das im Fediverse aus")
+
+- The UI server fetches the object from `BACKEND_URL` + the path of `ap_id`
+  with `Accept: application/activity+json` (UQ-05).
+- Shows, side by side (stacked on narrow screens):
+  - a preview of how a Fediverse server renders the object: avatar
+    placeholder, name, handle, date line, content, attachment/place – generic
+    styling, no other product's branding;
+  - the AS2 JSON, pretty-printed and syntax-highlighted on the server (own
+    small tokenizer, spans with classes, no client JS), inside
+    `<details>` (closed by default), with the `ap_id` and a copy button.
+- Works without JS. If the fetch fails, the panel is left out (the page still
+  renders).
+
+## 7. Cross-cutting rules
+
+### 7.1 No JavaScript
+
+Every function except the map works without JS (backend §5.10.4). Each
+enhancement is checked in the no-JS test run (§9). No `<noscript>` fallbacks
+for core content: the core content is the HTML.
+
+### 7.2 Accessibility (WCAG 2.1 AA, BITV 2.0)
+
+- Landmarks (`header`, `nav`, `main`, `footer`), one `h1` per page, heading
+  order, skip link to `main`.
+- Visible focus styles; everything reachable and usable by keyboard; no
+  keyboard traps (map included).
+- Contrast at least 4.5:1 for text, 3:1 for UI components, in both themes.
+- Every input has a `<label>`; errors per §2.2; required fields marked in
+  text, not only by colour.
+- Status (cancelled, postponed) as text, not only colour.
+- `lang="de"` on `html`; foreign-language fragments (AS2 JSON) `lang="en"`
+  where meaningful.
+- Respects `prefers-reduced-motion`.
+- `axe-core` finds no violations on any page (§8).
+
+### 7.3 No external resources, CSP
+
+- Fonts, scripts, styles, map tiles, glyphs, sprites, icons are served from
+  the instance itself. No CDN, no OSM tile servers, no analytics.
+- `Content-Security-Policy` on every HTML response: `default-src 'self'`,
+  scripts and styles via Astro's CSP hashes (`security.csp`), `img-src
+  'self' data:`, `connect-src 'self'`, `worker-src 'self' blob:` (MapLibre),
+  `frame-ancestors 'none'`, `form-action 'self' https:` (remote follow
+  redirects to the visitor's server), `base-uri 'self'`, `object-src
+  'none'`. `TODO` (S1/S2): final policy, header vs. meta.
+- Other headers: `Referrer-Policy: same-origin`,
+  `X-Content-Type-Options: nosniff`, `Permissions-Policy` minimal.
+
+### 7.4 Text, language and error messages
+
+- All user-facing text is German, in one place per page or component; code,
+  comments and docs are English (backend ADR 0008).
+- `src/lib/i18n/errors.ts` maps every backend error code and field code of
+  backend §5.10.6 to a German message; unknown codes get a generic message.
+  A unit test checks the map against the list in backend §5.10.6.
+- Category labels come from `GET /categories` (instance language), not from
+  the UI.
+
+### 7.5 Dates and times
+
+- Shown in German format (`Sa., 12. Juni 2027, 19:00 Uhr`) using the event's
+  `start_local`/`end_local` and `timezone`; the time zone is named only if it
+  differs from the instance's.
+- All-day and multi-day events per backend §5.10.5 (`end_local` inclusive).
+- `<time datetime>` carries the RFC 3339 instant.
+
+### 7.6 Theme
+
+- Light and dark via `prefers-color-scheme`; CSS custom properties (design
+  tokens).
+- Optional toggle (enhancement): light / dark / system, stored in
+  `localStorage`, applied before first paint by a tiny inline script (hashed
+  in the CSP). Without JS the system setting applies.
+
+### 7.7 HTTP and caching
+
+- Public pages without a session: `Cache-Control: public, max-age=60`.
+- Any response for a request with a session cookie: `Cache-Control:
+  no-store` (backend §5.10.2).
+- Static assets: hashed file names, `immutable`.
+
+## 8. Acceptance criteria
+
+Each criterion has a Playwright test (e2e, seeded backend) or a Vitest test
+(unit) whose name starts with its ID. Not yet built → test marked
+`fixme`/`todo`.
+
+| ID | Criterion | Test | Slice |
+|---|---|---|---|
+| UI-AC01 | Non-GET backend calls carry `Origin: PUBLIC_ORIGIN` and the JSON content type (merge-patch for `PATCH`), also without a body | unit | S0 |
+| UI-AC02 | The client forwards `Cookie`, relays every `Set-Cookie` unchanged, and appends the peer to `X-Forwarded-For` | unit | S0 |
+| UI-AC03 | Every backend error code and field code of backend §5.10.6 has a German message | unit | S0 |
+| UI-AC04 | Start page lists upcoming seeded events and clubs, with JS disabled | e2e no-JS | S1 |
+| UI-AC05 | The filter form (category, place, from, to) narrows the event list without JS; invalid dates show a field error, not an error page | e2e no-JS | S1 |
+| UI-AC06 | Club, event and announcement pages render all fields of §5.4–§5.6; links come from API `url`s | e2e | S1 |
+| UI-AC07 | Opening `/v/{slug}`, `/e/{uuid}`, `/n/{uuid}` in a browser lands on the matching UI page (backend `303` + UI route) | e2e | S1 |
+| UI-AC08 | Unknown, deleted and suspended objects give 404, 410 and 403 pages with German text and the right status | e2e | S1 |
+| UI-AC09 | `/impressum` and `/datenschutz` show the operator data of `GET /instance`; every page links them and the source code | e2e | S1 |
+| UI-AC10 | No page requests a resource from another origin (checked for every request of every page, map included) | e2e | S1, S2 |
+| UI-AC11 | Every page has a CSP as in §7.3 and no CSP violation is reported | e2e | S1 |
+| UI-AC12 | axe-core reports no WCAG 2.1 A/AA violations on any page, in light and dark theme | e2e | S1+ |
+| UI-AC13 | All pages are usable by keyboard: skip link, visible focus, logical order | e2e | S1+ |
+| UI-AC14 | The map shows clubs and events of `/map.geojson` from self-hosted tiles; popups link to the UI pages | e2e JS | S2 |
+| UI-AC15 | The Fediverse panel shows the AS2 JSON of the object and a preview, without JS | e2e no-JS | S3 |
+| UI-AC16 | Remote follow redirects to `https://{server}/authorize_interaction?uri={ap_id}` for handle and server input and rejects invalid input; the UI server makes no outbound request | e2e no-JS + unit | S3 |
+| UI-AC17 | Subscribe links point to the right `.ics`, `webcal://` and `.rss` URLs, including the active filter | e2e | S3 |
+| UI-AC18 | Login without JS sets the backend session cookie and lands in the club area; wrong credentials show one German message; logout clears the session | e2e no-JS | S4 |
+| UI-AC19 | Without a session, `/verwaltung…` redirects to `/anmelden?next=` | e2e | S4 |
+| UI-AC20 | A club creates, edits, postpones, cancels and deletes an event without JS; validation errors appear at the fields | e2e no-JS | S4 |
+| UI-AC21 | A club creates and deletes an announcement without JS | e2e no-JS | S4 |
+| UI-AC22 | A club edits its profile including the location (lat/lon without JS, map picker with JS) | e2e | S4 |
+| UI-AC23 | Password change without JS; wrong current password shows a field error | e2e no-JS | S4 |
+| UI-AC24 | Session-dependent responses carry `Cache-Control: no-store`; anonymous visitors get no cookie | e2e | S1, S4 |
+| UI-AC25 | Theme follows `prefers-color-scheme`; the toggle overrides it and survives reloads | e2e JS | S1 |
+| UI-AC26 | Registration and email verification work without JS | e2e no-JS | S5 |
+| UI-AC27 | Admin can approve, reject, suspend and unsuspend clubs and resolve reports | e2e | S6 |
+
+## 9. Tests
+
+- **Unit (Vitest):** API client wrapper (headers, cookies, XFF, errors), error
+  map, date formatting, remote-follow input parsing, JSON highlighter.
+- **End-to-end (Playwright):** against the backend started from a pinned
+  build and seeded with `demo_seed`, and the built UI (`astro build` +
+  `node dist/server/entry.mjs`). Two projects: `js` (Chromium, default) and
+  `nojs` (`javaScriptEnabled: false`). Accessibility via `@axe-core/playwright`.
+  Every request is recorded to check UI-AC10.
+- Test names start with the acceptance criterion ID, e.g.
+  `test("UI-AC04 start page lists events without JS", …)`.

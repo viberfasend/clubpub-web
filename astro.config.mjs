@@ -1,0 +1,60 @@
+// @ts-check
+import { defineConfig, envField } from 'astro/config';
+import node from '@astrojs/node';
+import { loadEnv } from 'vite';
+
+// Backend paths (backend spec §5.2). In production Caddy routes them to the
+// backend; in development the Vite proxy does, so browser-side requests stay
+// same-origin (spec §3).
+const BACKEND_PATHS = [
+  '/api',
+  '/v',
+  '/e',
+  '/n',
+  '/inbox',
+  '/relay',
+  '/.well-known',
+  '/nodeinfo',
+  '/healthz',
+  '/map.geojson',
+  '/events.ics',
+  '/events.rss',
+];
+
+// `.env` is not in process.env while the config loads.
+const devBackend =
+  loadEnv(process.env.NODE_ENV ?? 'development', process.cwd(), '').BACKEND_URL ??
+  'http://127.0.0.1:8088';
+
+// https://astro.build/config
+// Spec: §2 Architecture, ADR 0001
+export default defineConfig({
+  output: 'server',
+  adapter: node({ mode: 'standalone' }),
+  env: {
+    // Runtime configuration (spec §3). `secret` = read at runtime, not
+    // inlined at build time, so one image serves every instance.
+    schema: {
+      BACKEND_URL: envField.string({ context: 'server', access: 'secret', url: true, default: 'http://127.0.0.1:8088' }),
+      PUBLIC_ORIGIN: envField.string({ context: 'server', access: 'secret', url: true }),
+      SOURCE_URL: envField.string({ context: 'server', access: 'secret', url: true, optional: true }),
+      BACKEND_TIMEOUT_MS: envField.number({ context: 'server', access: 'secret', int: true, gt: 0, default: 5000 }),
+    },
+    validateSecrets: true,
+  },
+  security: {
+    // Form posts from other origins are refused (spec §2.2).
+    checkOrigin: true,
+  },
+  vite: {
+    server: {
+      proxy: Object.fromEntries(
+        BACKEND_PATHS.map((path) => [
+          // Match the path itself or a sub-path, not e.g. /vereine for /v.
+          `^${path.replace(/\./g, '\\.')}(/|$|\\?)`,
+          { target: devBackend, changeOrigin: false },
+        ]),
+      ),
+    },
+  },
+});
