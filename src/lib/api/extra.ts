@@ -64,6 +64,54 @@ interface PathItem<Op> {
 
 type Slug = { slug: string };
 type Uuid = { uuid: string };
+type Id = { id: string };
+
+/** Path item with a `POST` operation (the admin actions). */
+interface PostPathItem<Op> {
+  parameters: { query?: never; header?: never; path?: never; cookie?: never };
+  get?: never;
+  put?: never;
+  post: Op;
+  delete?: never;
+  options?: never;
+  head?: never;
+  patch?: never;
+  trace?: never;
+}
+
+/** Error responses the admin endpoints share (backend §5.10.3, §5.10.6). */
+interface AdminErrors {
+  400: Json<ErrorBody>;
+  401: Json<ErrorBody>;
+  403: Json<ErrorBody>;
+  404: Json<ErrorBody>;
+  409: Json<ErrorBody>;
+  422: Json<ErrorBody>;
+}
+
+interface AdminListOp {
+  parameters: { query?: AdminClubsQuery; header?: never; path?: never; cookie?: never };
+  requestBody?: never;
+  responses: { 200: Json<Page<AdminClub>> } & AdminErrors;
+}
+
+interface AdminDetailOp {
+  parameters: { query?: never; header?: never; path: Id; cookie?: never };
+  requestBody?: never;
+  responses: { 200: Json<AdminClub> } & AdminErrors;
+}
+
+interface AdminApproveOp {
+  parameters: { query?: never; header?: never; path: Id; cookie?: never };
+  requestBody?: never;
+  responses: { 200: Json<AdminClub> } & AdminErrors;
+}
+
+interface AdminRejectOp {
+  parameters: { query?: never; header?: never; path: Id; cookie?: never };
+  requestBody: { content: { 'application/json': RejectInput } };
+  responses: { 200: Json<AdminClub> } & AdminErrors;
+}
 
 export interface ExtraPaths {
   '/api/v1/clubs': PathItem<Get<Omit<ListQuery, 'from' | 'to'>, never, Page<Schemas['ClubPublic']>>>;
@@ -73,6 +121,10 @@ export interface ExtraPaths {
   '/api/v1/events': PathItem<Get<ListQuery, never, Page<Schemas['EventPublic']>>>;
   '/api/v1/events/{uuid}': PathItem<Get<never, Uuid, Schemas['EventPublic']>>;
   '/api/v1/notes/{uuid}': PathItem<Get<never, Uuid, Schemas['NotePublic']>>;
+  '/api/v1/admin/clubs': PathItem<AdminListOp>;
+  '/api/v1/admin/clubs/{id}': PathItem<AdminDetailOp>;
+  '/api/v1/admin/clubs/{id}/approve': PostPathItem<AdminApproveOp>;
+  '/api/v1/admin/clubs/{id}/reject': PostPathItem<AdminRejectOp>;
   '/api/v1/auth/register': {
     parameters: { query?: never; header?: never; path?: never; cookie?: never };
     get?: never;
@@ -186,4 +238,32 @@ export interface ClubPatch {
   address?: Schemas['Address'];
   location?: Schemas['Location'] | null;
   discoverable?: boolean;
+}
+
+/**
+ * `AdminClub` (backend §5.10.5): `ClubOwn` plus `id`, the account fields
+ * (email, verification, declaration) and the `flags` of §5.11.1. `email` is
+ * absent for deleted clubs (their account is purged).
+ */
+export type AdminClub = Schemas['ClubOwn'] & {
+  id: number;
+  email?: string | null;
+  email_verified_at?: string | null;
+  declaration: string;
+  declaration_version: string;
+  terms_version: string;
+  declared_at?: string | null;
+  flags: string[];
+};
+
+/** Query of `GET /api/v1/admin/clubs` (backend §5.10.3); absent `status` = all. */
+export interface AdminClubsQuery {
+  status?: 'pending' | 'active' | 'suspended' | 'rejected' | 'deleted';
+  page?: number;
+  per_page?: number;
+}
+
+/** Body of `POST /api/v1/admin/clubs/{id}/reject` (backend §5.10.5): required, max 1000. */
+export interface RejectInput {
+  reason: string;
 }
