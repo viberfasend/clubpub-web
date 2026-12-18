@@ -73,6 +73,89 @@ export interface ExtraPaths {
   '/api/v1/events': PathItem<Get<ListQuery, never, Page<Schemas['EventPublic']>>>;
   '/api/v1/events/{uuid}': PathItem<Get<never, Uuid, Schemas['EventPublic']>>;
   '/api/v1/notes/{uuid}': PathItem<Get<never, Uuid, Schemas['NotePublic']>>;
+  '/api/v1/auth/register': {
+    parameters: { query?: never; header?: never; path?: never; cookie?: never };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: { query?: never; header?: never; path?: never; cookie?: never };
+      requestBody: { content: { 'application/json': RegisterInput } };
+      responses: {
+        201: Json<RegisterOutput>;
+        400: Json<ErrorBody>;
+        403: Json<ErrorBody>;
+        422: Json<ErrorBody>;
+        429: Json<ErrorBody>;
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/auth/verify-email': {
+    parameters: { query?: never; header?: never; path?: never; cookie?: never };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: { query?: never; header?: never; path?: never; cookie?: never };
+      requestBody: { content: { 'application/json': VerifyEmailInput } };
+      responses: {
+        204: { headers: { [name: string]: unknown }; content?: never };
+        400: Json<ErrorBody>;
+        409: Json<ErrorBody>;
+        422: Json<ErrorBody>;
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+}
+
+/** `RegisterAddressInput` (backend §5.10.5): all three fields required. */
+export interface RegisterAddressInput {
+  street?: string | null;
+  postal_code?: string | null;
+  locality?: string | null;
+}
+
+/** `RegisterLocationInput` (backend §5.10.5): `lat`/`lon`, both or none. */
+export interface RegisterLocationInput {
+  lat?: number | null;
+  lon?: number | null;
+}
+
+/** `RegisterInput` (backend §5.10.5). `website_url` is the honeypot and must be empty. */
+export interface RegisterInput {
+  name?: string | null;
+  slug?: string | null;
+  legal_form?: string | null;
+  register_nr?: string | null;
+  register_court?: string | null;
+  category?: string | null;
+  address?: RegisterAddressInput | null;
+  location?: RegisterLocationInput | null;
+  website?: string | null;
+  email?: string | null;
+  password?: string | null;
+  declaration_accepted?: boolean | null;
+  declaration_version?: string | null;
+  terms_version?: string | null;
+  website_url?: string | null;
+}
+
+/** `RegisterOutput` (backend §5.10.5): always `{status: "pending"}`. */
+export interface RegisterOutput {
+  status: string;
+}
+
+/** `VerifyEmailInput` (backend §5.10.5): `{token}`. */
+export interface VerifyEmailInput {
+  token: string;
 }
 
 /** `EventInput` (backend §5.10.5); `PATCH` takes the same fields, all optional. */

@@ -10,6 +10,7 @@ describe('parseConfig', () => {
       sourceUrl: '',
       backendTimeoutMs: 5000,
       demo: false,
+      registrationEnabled: true,
     });
   });
 
@@ -34,4 +35,15 @@ describe('UI-AC29 DEMO_MODE', () => {
   it.each(['true', '1', 'TRUE'])('%s turns it on', (v) => expect(parseConfig({ ...base, DEMO_MODE: v }, false).demo).toBe(true));
   it.each(['false', '0', ''])('%j leaves it off', (v) => expect(parseConfig({ ...base, DEMO_MODE: v }, false).demo).toBe(false));
   it('rejects anything else', () => expect(() => parseConfig({ ...base, DEMO_MODE: 'yes please' }, false)).toThrow(ConfigError));
+});
+
+describe('REGISTRATION_ENABLED', () => {
+  const base = { PUBLIC_ORIGIN: 'https://x.example' };
+  it('is on by default', () => expect(parseConfig(base, false).registrationEnabled).toBe(true));
+  it.each(['true', '1', 'TRUE', ''])('%j keeps it on', (v) =>
+    expect(parseConfig({ ...base, REGISTRATION_ENABLED: v }, false).registrationEnabled).toBe(true));
+  it.each(['false', '0', 'FALSE'])('%j turns it off', (v) =>
+    expect(parseConfig({ ...base, REGISTRATION_ENABLED: v }, false).registrationEnabled).toBe(false));
+  it('rejects anything else', () =>
+    expect(() => parseConfig({ ...base, REGISTRATION_ENABLED: 'yes please' }, false)).toThrow(ConfigError));
 });

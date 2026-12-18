@@ -40,6 +40,7 @@ export default defineConfig({
       PUBLIC_ORIGIN: envField.string({ context: 'server', access: 'secret', url: true, optional: true }),
       SOURCE_URL: envField.string({ context: 'server', access: 'secret', url: true, optional: true }),
       DEMO_MODE: envField.string({ context: 'server', access: 'secret', optional: true }),
+      REGISTRATION_ENABLED: envField.string({ context: 'server', access: 'secret', optional: true }),
       BACKEND_TIMEOUT_MS: envField.number({ context: 'server', access: 'secret', int: true, gt: 0, default: 5000 }),
     },
     validateSecrets: true,

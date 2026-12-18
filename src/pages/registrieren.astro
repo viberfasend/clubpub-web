@@ -1,0 +1,118 @@
+---
+// Spec: §5.10 Registration, backend §5.11.1
+// GET: render the form with instance data (declaration, terms, categories).
+// POST: validate and forward to the backend, re-render on error, 303 on success.
+import Base from '../layouts/Base.astro';
+import RegisterForm from '../components/RegisterForm.astro';
+import ErrorView from '../components/ErrorView.astro';
+import { api, load, siteData } from '../lib/load';
+import { backendFor, toApiError, unavailableError, type ApiError } from '../lib/api';
+import type { RegisterInput } from '../lib/api/extra';
+
+const client = api(Astro);
+
+async function formData() {
+  const [site, terms] = await Promise.all([
+    siteData(client),
+    load(client.GET('/api/v1/terms')),
+  ]);
+  return { site, terms: terms.data ?? null };
+}
+
+let values: Record<string, string> = {};
+let error: ApiError | undefined;
+let registrationClosed = false;
+
+if (Astro.request.method === 'POST') {
+  const backend = backendFor(Astro);
+  const form = await Astro.request.formData();
+  const str = (name: string) => {
+    const v = form.get(name);
+    return typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
+  };
+
+  const input: RegisterInput = {
+    name: str('name'),
+    slug: str('slug'),
+    legal_form: str('legal_form'),
+    register_nr: str('register_nr'),
+    register_court: str('register_court'),
+    category: str('category'),
+    website: str('website'),
+    email: str('email'),
+    password: str('password'),
+    declaration_accepted: form.get('declaration_accepted') === 'true',
+    declaration_version: str('declaration_version'),
+    terms_version: str('terms_version'),
+    website_url: str('website_url'),
+    address: {
+      street: str('address.street'),
+      postal_code: str('address.postal_code'),
+      locality: str('address.locality'),
+    },
+  };
+
+  const lat = str('location.lat');
+  const lon = str('location.lon');
+  if (lat !== null && lon !== null) {
+    input.location = { lat: Number(lat), lon: Number(lon) };
+  }
+
+  try {
+    const { error: apiErr, response } = await backend.api.POST('/api/v1/auth/register', {
+      body: input,
+    });
+    if (response.ok) {
+      // 201 {status: "pending"} – also for known emails and filled honeypot
+      // (backend §5.11.2: the answer never reveals whether an email exists).
+      return Astro.redirect('/registrieren/danke', 303);
+    }
+    error = toApiError(response, apiErr);
+    Astro.response.status = error.status;
+    for (const [key, value] of form.entries()) {
+      if (typeof value === 'string' && key !== 'password') values[key] = value;
+    }
+  } catch (e) {
+    error = unavailableError(e);
+    Astro.response.status = 503;
+  }
+}
+
+const { site, terms } = await formData();
+
+if (!site.error && site.instance && !site.instance.registration_open) {
+  registrationClosed = true;
+  Astro.response.status = 403;
+}
+---
+{site.error || !site.instance ? <ErrorView error={site.error ?? { status: 500, error: 'internal' }} /> : registrationClosed ? (
+  <Base title="Registrierung geschlossen" site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap">
+      <p class="kicker">Registrierung</p>
+      <h1>Derzeit geschlossen</h1>
+      <p class="lead">Auf dieser Instanz werden im Moment keine neuen Vereine aufgenommen. Bitte schau später wieder vorbei.</p>
+      <p><a class="btn" href="/">Zur Startseite</a></p>
+    </div></div>
+  </Base>
+) : (
+  <Base title="Verein registrieren" site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap">
+      <p class="kicker">Mitmachen</p>
+      <h1>Verein registrieren</h1>
+      <p class="lead">
+        Trag deinen Verein ein und erreiche über die Region hinaus. Nach der
+        Registrierung bekommst du eine E-Mail zur Bestätigung, danach prüft
+        ein Mensch vom Team die Angaben.
+      </p>
+    </div></div>
+    <div class="wrap section">
+      <RegisterForm
+        categories={site.categories}
+        declaration={site.instance.declaration}
+        terms={terms}
+        values={values}
+        error={error}
+      />
+    </div>
+  </Base>
+)}

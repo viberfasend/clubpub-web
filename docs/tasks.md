@@ -13,7 +13,7 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 | S2 | Map island: MapLibre, PMTiles, self-hosted basemap, `/map.geojson` | §5.15 | UI-AC10 (map), UI-AC14 |
 | S3 | Fediverse panel, remote follow, subscribe buttons | §5.4–§5.7, §6.4 | UI-AC15–UI-AC17 |
 | S4 | Login, logout, club area (profile, events, announcements, password) | §5.8, §5.9 (pilot), §5.11 | UI-AC18–UI-AC23, UI-AC24 |
-| S5 | Registration, verification, password reset (needs backend endpoints) | §5.9, §5.10 | UI-AC26 |
+| S5 | Registration, verification (built, backend PR #64), password reset | §5.9, §5.10 | UI-AC26 |
 | S6 | Admin pages (needs backend admin API) | §5.13 | UI-AC27 |
 | S7 | Deployment: Dockerfile, compose (backend, UI, Caddy), nightly demo reset | §3, UQ-01 | – |
 
@@ -63,9 +63,20 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 - [x] Remote follow – §5.7 (UI-AC16)
 - [x] Subscribe buttons – §6 (UI-AC17)
 
+## S5 Registration and verification
+
+- [x] API types for `auth/register` and `auth/verify-email` in `extra.ts` – §2.4
+- [x] `RegisterForm` component: all fields, honeypot, declaration/terms – §5.10
+- [x] `/registrieren` GET+POST: form, backend call, error re-render, 303 – §5.10
+- [x] `/registrieren/danke` success page – §5.10
+- [x] `/registrieren/bestaetigen` GET+POST: email verification – §5.10
+- [x] Security: declaration/terms rendered through markdown-it `html: false` (was raw `set:html`) – §5.10, §5.14
+- [x] `REGISTRATION_ENABLED` env var: UI-level kill switch, 404 for all `/registrieren` routes in middleware – §3, §5.10
+- [ ] UI-AC26 e2e test (no-JS): registration and verification flow – §8
+
 ## Later slices
 
-Detailed when the slice starts (S2, S4–S7).
+Detailed when the slice starts (S2, S4, S6–S7).
 
 - [x] Origin check that works behind a TLS-terminating proxy – §2.2 (UI-AC30)
 - [x] Dockerfile, image workflow (GHCR, SHA tags), `/ui-health`, `docs/deploy.md` – §10 (UI-AC31)

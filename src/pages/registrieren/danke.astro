@@ -1,0 +1,23 @@
+---
+// Spec: §5.10 Registration – success page after POST /registrieren (303 target).
+import Base from '../../layouts/Base.astro';
+import ErrorView from '../../components/ErrorView.astro';
+import { api, siteData } from '../../lib/load';
+
+const client = api(Astro);
+const site = await siteData(client);
+---
+{site.error || !site.instance ? <ErrorView error={site.error ?? { status: 500, error: 'internal' }} /> : (
+  <Base title="Fast geschafft" site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap">
+      <p class="kicker">Registrierung</p>
+      <h1>Fast geschafft</h1>
+      <p class="lead">
+        Wir haben dir eine E-Mail geschickt. Bitte öffne den Link darin, um
+        deine Adresse zu bestätigen. Danach prüft ein Mensch vom Team die
+        Angaben deines Vereins – das kann etwas dauern.
+      </p>
+      <p><a class="btn" href="/">Zur Startseite</a></p>
+    </div></div>
+  </Base>
+)}
