@@ -1,0 +1,87 @@
+---
+// Spec: §5.11 Club events list. GET with when=upcoming|past|all filter.
+import Base from '../../layouts/Base.astro';
+import ErrorView from '../../components/ErrorView.astro';
+import { api, load, siteData } from '../../lib/load';
+import { resolveSession } from '../../lib/auth';
+import { dateLine } from '../../lib/format';
+
+const session = await resolveSession(Astro);
+if (!session.me) {
+  const next = encodeURIComponent(Astro.url.pathname + Astro.url.search);
+  return Astro.redirect(`/anmelden?next=${next}`, 303);
+}
+
+const when = ['upcoming', 'past', 'all'].includes(Astro.url.searchParams.get('when') ?? '')
+  ? Astro.url.searchParams.get('when')!
+  : 'upcoming';
+
+const client = api(Astro);
+const [site, events] = await Promise.all([
+  siteData(client),
+  load(client.GET('/api/v1/me/events', { params: { query: { when, per_page: 50 } } })),
+]);
+
+const error = site.error ?? events.error;
+
+const statusLabels: Record<string, string> = {
+  scheduled: 'Geplant',
+  postponed: 'Verschoben',
+  cancelled: 'Abgesagt',
+};
+---
+{error || !site.instance || !events.data ? <ErrorView error={error ?? { status: 500, error: 'internal' }} /> : (
+  <Base title="Termine verwalten" site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap">
+      <p class="kicker"><a href="/verwaltung">Vereinsbereich</a></p>
+      <h1>Termine</h1>
+    </div></div>
+    <div class="wrap section">
+      <div class="section-head">
+        <nav class="filter-tabs" aria-label="Filter">
+          <a href="/verwaltung/termine?when=upcoming" aria-current={when === 'upcoming' ? 'page' : undefined}>Kommende</a>
+          <a href="/verwaltung/termine?when=past" aria-current={when === 'past' ? 'page' : undefined}>Vergangene</a>
+          <a href="/verwaltung/termine?when=all" aria-current={when === 'all' ? 'page' : undefined}>Alle</a>
+        </nav>
+        <a class="btn" href="/verwaltung/termine/neu">Neuer Termin</a>
+      </div>
+
+      {events.data.items.length === 0 ? (
+        <p class="panel">Keine Termine in dieser Ansicht.</p>
+      ) : (
+        <ul class="list">
+          {events.data.items.map((e) => (
+            <li class="panel event-row">
+              <div class="event-info">
+                <div class="event-name">
+                  <strong>{e.name}</strong>
+                  {e.status !== 'scheduled' && (
+                    <span class={`status-badge status-${e.status}`}>{statusLabels[e.status] ?? e.status}</span>
+                  )}
+                </div>
+                <span class="muted">{dateLine(e, site.zone)}</span>
+              </div>
+              <div class="event-actions">
+                <a class="btn ghost small" href={`/verwaltung/termine/${e.uuid}`}>Bearbeiten</a>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  </Base>
+)}
+<style>
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-block-end: 1.5rem; }
+  .filter-tabs { display: flex; gap: 0.25rem; }
+  .filter-tabs a { padding: 0.5rem 0.8rem; color: var(--ink); text-decoration: none; font: 800 1rem var(--display); text-transform: uppercase; letter-spacing: 0.06em; border-block-end: 3px solid transparent; }
+  .filter-tabs a:hover { border-color: var(--rule); }
+  .filter-tabs a[aria-current] { border-color: var(--rust); }
+  .event-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; }
+  .event-info { display: grid; gap: 0.25rem; min-inline-size: 0; }
+  .event-name { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+  .status-badge { font: 500 0.6875rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; padding: 0.15rem 0.5rem; border: 1px solid currentColor; }
+  .status-cancelled { color: var(--stamp); }
+  .status-postponed { color: var(--rust); }
+  .btn.small { min-block-size: 2rem; padding: 0.25rem 0.75rem; font-size: 0.875rem; }
+</style>

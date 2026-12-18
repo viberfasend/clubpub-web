@@ -12,7 +12,7 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 | S1 | Layout, design tokens, fonts, public read pages, legal pages, error pages, CSP, e2e harness | §4, §5.1–§5.6, §5.12, §5.14, §6, §7 | UI-AC04–UI-AC13, UI-AC24 (anon), UI-AC25 |
 | S2 | Map island: MapLibre, PMTiles, self-hosted basemap, `/map.geojson` | §5.15 | UI-AC10 (map), UI-AC14 |
 | S3 | Fediverse panel, remote follow, subscribe buttons | §5.4–§5.7, §6.4 | UI-AC15–UI-AC17 |
-| S4 | Login, logout, club area (profile, events, announcements, password) | §5.8, §5.9 (pilot), §5.11 | UI-AC18–UI-AC23, UI-AC24 |
+| S4 | Login, logout, club area (profile, events, announcements, password) — built | §5.8, §5.9 (pilot), §5.11 | UI-AC18–UI-AC23, UI-AC24 |
 | S5 | Registration, verification (built, backend PR #64), password reset | §5.9, §5.10 | UI-AC26 |
 | S6 | Admin pages (needs backend admin API) | §5.13 | UI-AC27 |
 | S7 | Deployment: Dockerfile, compose (backend, UI, Caddy), nightly demo reset | §3, UQ-01 | – |
@@ -63,6 +63,23 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 - [x] Remote follow – §5.7 (UI-AC16)
 - [x] Subscribe buttons – §6 (UI-AC17)
 
+## S4 Login and club area
+
+- [x] `src/lib/auth.ts`: `resolveSession` (cookie check + `GET /auth/me`), `loginRedirect` (open-redirect-safe `next` handling) – §5.8
+- [x] `/anmelden` GET+POST: login form, backend call, cookie relay, 303 – §5.8
+- [x] `POST /abmelden`: logout, cookie relay, 303 – §5.8
+- [x] `Base.astro` header: login state (Anmelden link / club name + Abmelden button) – §5.8
+- [x] `/verwaltung` overview: auth guard, club status, quick links, next events, export – §5.11
+- [x] `/verwaltung/profil` GET+POST: edit all ClubPatch fields – §5.11
+- [x] `/verwaltung/termine` GET: list with when filter – §5.11
+- [x] `/verwaltung/termine/neu` GET+POST: create event – §5.11
+- [x] `/verwaltung/termine/{uuid}` GET+POST: edit, cancel (confirm step), delete (confirm step) – §5.11
+- [x] `/verwaltung/mitteilungen` GET: list with delete – §5.11
+- [x] `/verwaltung/mitteilungen/neu` GET+POST: create announcement – §5.11
+- [x] `/verwaltung/mitteilungen/{uuid}/loeschen` POST: delete announcement – §5.11
+- [x] `/verwaltung/passwort` GET+POST: change password – §5.11
+- [ ] UI-AC18–UI-AC23 e2e tests (no-JS): login, club area flows – §8
+
 ## S5 Registration and verification
 
 - [x] API types for `auth/register` and `auth/verify-email` in `extra.ts` – §2.4
@@ -76,7 +93,7 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 
 ## Later slices
 
-Detailed when the slice starts (S2, S4, S6–S7).
+Detailed when the slice starts (S2, S6–S7).
 
 - [x] Origin check that works behind a TLS-terminating proxy – §2.2 (UI-AC30)
 - [x] Dockerfile, image workflow (GHCR, SHA tags), `/ui-health`, `docs/deploy.md` – §10 (UI-AC31)

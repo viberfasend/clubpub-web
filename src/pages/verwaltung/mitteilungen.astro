@@ -1,0 +1,63 @@
+---
+// Spec: §5.11 Club announcements list.
+import Base from '../../layouts/Base.astro';
+import ErrorView from '../../components/ErrorView.astro';
+import { api, load, siteData } from '../../lib/load';
+import { resolveSession } from '../../lib/auth';
+import { instantDay } from '../../lib/format';
+
+const session = await resolveSession(Astro);
+if (!session.me) {
+  const next = encodeURIComponent(Astro.url.pathname + Astro.url.search);
+  return Astro.redirect(`/anmelden?next=${next}`, 303);
+}
+
+const client = api(Astro);
+const [site, notes] = await Promise.all([
+  siteData(client),
+  load(client.GET('/api/v1/me/notes', { params: { query: { per_page: 50 } } })),
+]);
+
+const error = site.error ?? notes.error;
+---
+{error || !site.instance || !notes.data ? <ErrorView error={error ?? { status: 500, error: 'internal' }} /> : (
+  <Base title="Mitteilungen verwalten" site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap">
+      <p class="kicker"><a href="/verwaltung">Vereinsbereich</a></p>
+      <h1>Mitteilungen</h1>
+    </div></div>
+    <div class="wrap section">
+      <div class="section-head">
+        <p class="muted">Kurze Nachrichten an deine Follower im Fediverse (max. 500 Zeichen).</p>
+        <a class="btn" href="/verwaltung/mitteilungen/neu">Neue Mitteilung</a>
+      </div>
+
+      {notes.data.items.length === 0 ? (
+        <p class="panel">Noch keine Mitteilungen.</p>
+      ) : (
+        <ul class="list">
+          {notes.data.items.map((n) => (
+            <li class="panel note-row">
+              <div class="note-content prose" set:html={n.content_html} />
+              <div class="note-meta">
+                <time datetime={n.published}>{instantDay(n.published, site.zone)}</time>
+                <form method="post" action={`/verwaltung/mitteilungen/${n.uuid}/loeschen`} class="delete-form">
+                  <button type="submit" class="btn ghost small">Löschen</button>
+                </form>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  </Base>
+)}
+<style>
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-block-end: 1.5rem; }
+  .section-head p { margin: 0; }
+  .note-row { display: grid; gap: 0.75rem; }
+  .note-content { font-size: 1rem; }
+  .note-meta { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: 0.875rem; color: var(--muted); }
+  .delete-form { margin: 0; }
+  .btn.small { min-block-size: 2rem; padding: 0.25rem 0.75rem; font-size: 0.875rem; }
+</style>
