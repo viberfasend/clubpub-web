@@ -1,0 +1,243 @@
+---
+// Spec: §5.10 Registration, backend §5.11.1
+// Form fields follow the API field names; nested fields use dotted names
+// (address.postal_code) so backend field codes map one to one (§2.2).
+// Declaration and terms text is rendered through markdown-it with html: false
+// (same as /nutzungsregeln, §5.14) — never raw set:html on untrusted text.
+import MarkdownIt from 'markdown-it';
+import type { ApiError } from '../lib/api';
+import { fieldMessages, errorMessage } from '../lib/i18n/errors';
+import type { components } from '../lib/api/schema';
+
+interface Props {
+  categories: { slug: string; label: string }[];
+  declaration: components['schemas']['Declaration'];
+  terms: components['schemas']['Declaration'] | null;
+  values?: Record<string, string>;
+  error?: ApiError;
+}
+
+const { categories, declaration, terms, values = {}, error } = Astro.props;
+const fields = error ? fieldMessages(error) : {};
+const summary = error ? errorMessage(error) : null;
+
+// Render operator-provided text as Markdown with raw HTML disabled (§5.14,
+// backend §5.13). The backend serves plain-text sources; html: false ensures
+// no embedded HTML can inject scripts or markup.
+const md = new MarkdownIt({ html: false });
+const declarationHtml = md.render(declaration.text);
+const termsHtml = terms ? md.render(terms.text) : null;
+
+const v = (name: string) => values[name] ?? '';
+const err = (name: string) => fields[name];
+const invalid = (name: string) => (err(name) ? 'true' : undefined);
+const describedBy = (name: string, hint?: string) => {
+  const ids = [err(name) ? `${name}-error` : '', hint ? `${name}-hint` : ''].filter(Boolean);
+  return ids.length ? ids.join(' ') : undefined;
+};
+---
+<form method="post" action="/registrieren" class="register" novalidate>
+  {summary && (
+    <div class="error-summary" role="alert" tabindex="-1">
+      <p class="error">{summary}</p>
+      {Object.keys(fields).length > 0 && (
+        <ul>
+          {Object.entries(fields).map(([name, msg]) => (
+            <li><a href={`#f-${name}`}>{msg}</a></li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )}
+
+  <fieldset>
+    <legend>Verein</legend>
+
+    <label class="field" id="f-name">Name des Vereins
+      <input name="name" value={v('name')} required maxlength="100" autocomplete="organization"
+        aria-invalid={invalid('name')} aria-describedby={describedBy('name')} />
+      {err('name') && <span class="field-error" id="name-error">{err('name')}</span>}
+    </label>
+
+    <label class="field" id="f-slug">Kurzbezeichnung (Slug)
+      <input name="slug" value={v('slug')} required minlength="3" maxlength="40" pattern="[a-z0-9-]+"
+        autocapitalize="none" spellcheck="false" autocomplete="off"
+        aria-invalid={invalid('slug')} aria-describedby={describedBy('slug', 'slug-hint')} />
+      <span class="hint" id="slug-hint">3–40 Zeichen: a–z, 0–9 und Bindestrich. Wird Teil der Adresse @slug@domain.</span>
+      {err('slug') && <span class="field-error" id="slug-error">{err('slug')}</span>}
+    </label>
+
+    <label class="field" id="f-category">Kategorie
+      <select name="category" required aria-invalid={invalid('category')} aria-describedby={describedBy('category')}>
+        <option value="">Bitte wählen</option>
+        {categories.map((c) => (
+          <option value={c.slug} selected={v('category') === c.slug}>{c.label}</option>
+        ))}
+      </select>
+      {err('category') && <span class="field-error" id="category-error">{err('category')}</span>}
+    </label>
+
+    <fieldset class="subgroup">
+      <legend>Rechtsform</legend>
+      <label class="radio">
+        <input type="radio" name="legal_form" value="registered" checked={v('legal_form') === 'registered' || !v('legal_form')} required />
+        Eingetragener Verein (e.V.)
+      </label>
+      <label class="radio">
+        <input type="radio" name="legal_form" value="unregistered" checked={v('legal_form') === 'unregistered'} />
+        Nicht eingetragener Verein
+      </label>
+      {err('legal_form') && <span class="field-error" id="legal_form-error">{err('legal_form')}</span>}
+    </fieldset>
+
+    <label class="field" id="f-register_nr">Registernummer
+      <input name="register_nr" value={v('register_nr')} autocomplete="off"
+        aria-invalid={invalid('register_nr')} aria-describedby={describedBy('register_nr', 'register_nr-hint')} />
+      <span class="hint" id="register_nr-hint">Nur bei eingetragenen Vereinen, z.B. VR 1234.</span>
+      {err('register_nr') && <span class="field-error" id="register_nr-error">{err('register_nr')}</span>}
+    </label>
+
+    <label class="field" id="f-register_court">Registergericht
+      <input name="register_court" value={v('register_court')} autocomplete="off"
+        aria-invalid={invalid('register_court')} aria-describedby={describedBy('register_court')} />
+      {err('register_court') && <span class="field-error" id="register_court-error">{err('register_court')}</span>}
+    </label>
+
+    <label class="field" id="f-website">Website
+      <input type="url" name="website" value={v('website')} placeholder="https://…" autocomplete="url"
+        aria-invalid={invalid('website')} aria-describedby={describedBy('website', 'website-hint')} />
+      <span class="hint" id="website-hint">Optional, muss mit https:// beginnen.</span>
+      {err('website') && <span class="field-error" id="website-error">{err('website')}</span>}
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Adresse</legend>
+
+    <label class="field" id="f-address.street">Straße und Hausnummer
+      <input name="address.street" value={v('address.street')} required autocomplete="address-line1"
+        aria-invalid={invalid('address.street')} aria-describedby={describedBy('address.street')} />
+      {err('address.street') && <span class="field-error" id="address.street-error">{err('address.street')}</span>}
+    </label>
+
+    <div class="field-row">
+      <label class="field" id="f-address.postal_code">PLZ
+        <input name="address.postal_code" value={v('address.postal_code')} required autocomplete="postal-code"
+          inputmode="numeric" aria-invalid={invalid('address.postal_code')} aria-describedby={describedBy('address.postal_code')} />
+        {err('address.postal_code') && <span class="field-error" id="address.postal_code-error">{err('address.postal_code')}</span>}
+      </label>
+
+      <label class="field" id="f-address.locality">Ort
+        <input name="address.locality" value={v('address.locality')} required autocomplete="address-level2"
+          aria-invalid={invalid('address.locality')} aria-describedby={describedBy('address.locality')} />
+        {err('address.locality') && <span class="field-error" id="address.locality-error">{err('address.locality')}</span>}
+      </label>
+    </div>
+
+    <details class="location-optional">
+      <summary>Koordinaten (optional)</summary>
+      <p class="hint">Für die Karte. Breiten- und Längengrad, z.B. aus OpenStreetMap.</p>
+      <div class="field-row">
+        <label class="field" id="f-location.lat">Breitengrad (lat)
+          <input name="location.lat" value={v('location.lat')} inputmode="decimal" autocomplete="off"
+            aria-invalid={invalid('location.lat')} aria-describedby={describedBy('location.lat')} />
+          {err('location.lat') && <span class="field-error" id="location.lat-error">{err('location.lat')}</span>}
+        </label>
+        <label class="field" id="f-location.lon">Längengrad (lon)
+          <input name="location.lon" value={v('location.lon')} inputmode="decimal" autocomplete="off"
+            aria-invalid={invalid('location.lon')} aria-describedby={describedBy('location.lon')} />
+          {err('location.lon') && <span class="field-error" id="location.lon-error">{err('location.lon')}</span>}
+        </label>
+      </div>
+      {err('location') && <span class="field-error" id="location-error">{err('location')}</span>}
+    </details>
+  </fieldset>
+
+  <fieldset>
+    <legend>Zugang</legend>
+
+    <label class="field" id="f-email">E-Mail-Adresse
+      <input type="email" name="email" value={v('email')} required autocomplete="username"
+        autocapitalize="none" spellcheck="false"
+        aria-invalid={invalid('email')} aria-describedby={describedBy('email', 'email-hint')} />
+      <span class="hint" id="email-hint">Dorthin schicken wir die Bestätigungsmail.</span>
+      {err('email') && <span class="field-error" id="email-error">{err('email')}</span>}
+    </label>
+
+    <label class="field" id="f-password">Passwort
+      <input type="password" name="password" required minlength="15" maxlength="128" autocomplete="new-password"
+        aria-invalid={invalid('password')} aria-describedby={describedBy('password', 'password-hint')} />
+      <span class="hint" id="password-hint">Mindestens 15 Zeichen.</span>
+      {err('password') && <span class="field-error" id="password-error">{err('password')}</span>}
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Erklärungen</legend>
+
+    <div class="declaration" id="f-declaration_accepted">
+      <details>
+        <summary>Selbstverpflichtung lesen</summary>
+        <div class="prose declaration-text" set:html={declarationHtml} />
+      </details>
+      <label class="checkbox">
+        <input type="checkbox" name="declaration_accepted" value="true" required
+          checked={v('declaration_accepted') === 'true'}
+          aria-invalid={invalid('declaration_accepted')} aria-describedby={describedBy('declaration_accepted')} />
+        Ich habe die Selbstverpflichtung gelesen und akzeptiere sie.
+      </label>
+      {err('declaration_accepted') && <span class="field-error" id="declaration_accepted-error">{err('declaration_accepted')}</span>}
+      {err('declaration_version') && <span class="field-error" id="declaration_version-error">{err('declaration_version')}</span>}
+    </div>
+    <input type="hidden" name="declaration_version" value={declaration.version} />
+
+    {terms && (
+      <div class="declaration" id="f-terms_version">
+        <details>
+          <summary>Nutzungsregeln lesen</summary>
+          <div class="prose declaration-text" set:html={termsHtml} />
+        </details>
+        <label class="checkbox">
+          <input type="checkbox" name="terms_accepted" value="true" required
+            checked={v('terms_accepted') === 'true'}
+            aria-invalid={invalid('terms_version')} aria-describedby={describedBy('terms_version')} />
+          Ich habe die Nutzungsregeln gelesen und akzeptiere sie.
+        </label>
+        {err('terms_version') && <span class="field-error" id="terms_version-error">{err('terms_version')}</span>}
+      </div>
+    )}
+    {terms && <input type="hidden" name="terms_version" value={terms.version} />}
+  </fieldset>
+
+  {/* Honeypot: visually hidden, removed from the accessibility tree and tab order.
+      Filled by bots, invisible to humans. Backend §5.10.5. */}
+  <div class="hp" aria-hidden="true">
+    <label>Website-URL
+      <input type="text" name="website_url" value={v('website_url')} tabindex="-1" autocomplete="off" />
+    </label>
+  </div>
+
+  <button class="btn" type="submit">Verein registrieren</button>
+</form>
+
+<style>
+  .register { display: grid; gap: 2rem; max-inline-size: 42rem; }
+  fieldset { border: 2px solid var(--edge); background: var(--card); box-shadow: var(--hard); padding: 1.25rem; margin: 0; display: grid; gap: 1rem; }
+  legend { font: 800 1.25rem var(--display); text-transform: uppercase; letter-spacing: 0.04em; padding-inline: 0.5rem; }
+  .subgroup { border: 1px solid var(--rule); box-shadow: none; padding: 0.75rem; }
+  .subgroup legend { font-size: 1rem; }
+  .field-row { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); }
+  .radio, .checkbox { display: flex; align-items: baseline; gap: 0.5rem; font: 400 1rem var(--body); text-transform: none; letter-spacing: 0; cursor: pointer; }
+  .radio input, .checkbox input { inline-size: 1.25rem; block-size: 1.25rem; flex: none; accent-color: var(--rust); }
+  .hint { font: 400 0.8125rem var(--body); text-transform: none; letter-spacing: 0; color: var(--muted); }
+  .field-error { font: 600 0.875rem var(--body); text-transform: none; letter-spacing: 0; color: var(--stamp); }
+  .error-summary { display: grid; gap: 0.5rem; }
+  .error-summary ul { margin: 0; padding-inline-start: 1.25rem; }
+  .error-summary a { color: var(--stamp); }
+  .declaration { display: grid; gap: 0.75rem; }
+  .declaration-text { max-block-size: 16rem; overflow-y: auto; border: 1px solid var(--rule); padding: 0.75rem; background: var(--paper); font-size: 0.9375rem; }
+  .location-optional summary { cursor: pointer; font: 500 0.8125rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .location-optional[open] summary { margin-block-end: 0.75rem; }
+  .hp { position: absolute; inset-inline-start: -9999px; inline-size: 1px; block-size: 1px; overflow: hidden; }
+  .btn { justify-self: start; }
+</style>

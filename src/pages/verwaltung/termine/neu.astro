@@ -1,0 +1,195 @@
+---
+// Spec: §5.11 Create event. GET: form. POST: create via backend.
+import Base from '../../../layouts/Base.astro';
+import ErrorView from '../../../components/ErrorView.astro';
+import { api, siteData } from '../../../lib/load';
+import { backendFor, toApiError, unavailableError, type ApiError } from '../../../lib/api';
+import { resolveSession } from '../../../lib/auth';
+import { fieldMessages, errorMessage } from '../../../lib/i18n/errors';
+import type { EventInput } from '../../../lib/api/extra';
+
+const session = await resolveSession(Astro);
+if (!session.me) {
+  const next = encodeURIComponent(Astro.url.pathname + Astro.url.search);
+  return Astro.redirect(`/anmelden?next=${next}`, 303);
+}
+
+const client = api(Astro);
+const site = await siteData(client);
+const loadError = site.error;
+
+let error: ApiError | undefined;
+let values: Record<string, string> = { all_day: '' };
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const str = (name: string) => {
+    const v = form.get(name);
+    return typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
+  };
+
+  for (const [key, value] of form.entries()) {
+    if (typeof value === 'string') values[key] = value;
+  }
+
+  const input: EventInput = {
+    name: str('name') ?? '',
+    description: str('description'),
+    category: str('category'),
+    all_day: form.get('all_day') === 'true',
+    start_local: str('start_local') ?? '',
+    end_local: str('end_local'),
+    timezone: str('timezone') ?? site.instance?.timezone ?? 'Europe/Berlin',
+    location_name: str('location_name'),
+    address: {
+      street: str('address.street'),
+      postal_code: str('address.postal_code'),
+      locality: str('address.locality'),
+    },
+  };
+
+  const lat = str('location.lat');
+  const lon = str('location.lon');
+  if (lat && lon) {
+    input.location = { lat: Number(lat), lon: Number(lon) };
+  }
+
+  const backend = backendFor(Astro);
+  try {
+    const { data, error: apiErr, response } = await backend.api.POST('/api/v1/me/events', {
+      body: input,
+    });
+    if (response.ok && data) {
+      return Astro.redirect('/verwaltung/termine', 303);
+    }
+    error = toApiError(response, apiErr);
+    Astro.response.status = error.status;
+  } catch (e) {
+    error = unavailableError(e);
+    Astro.response.status = 503;
+  }
+}
+
+const fields = error ? fieldMessages(error) : {};
+const v = (name: string) => values[name] ?? '';
+const err = (name: string) => fields[name];
+const invalid = (name: string) => (err(name) ? 'true' : undefined);
+const describedBy = (name: string, hint?: string) => {
+  const ids = [err(name) ? `${name}-error` : '', hint ? `${name}-hint` : ''].filter(Boolean);
+  return ids.length ? ids.join(' ') : undefined;
+};
+---
+{loadError || !site.instance ? <ErrorView error={loadError ?? { status: 500, error: 'internal' }} /> : (
+<Base title="Neuer Termin" site={site.instance.name} theme={site.theme}>
+  <div class="hero small"><div class="wrap">
+    <p class="kicker"><a href="/verwaltung/termine">Termine</a></p>
+    <h1>Neuer Termin</h1>
+  </div></div>
+  <div class="wrap section">
+    <form method="post" action="/verwaltung/termine/neu" class="event-form" novalidate>
+      {error && (
+        <div class="error-summary" role="alert">
+          <p class="error">{errorMessage(error)}</p>
+        </div>
+      )}
+
+      <fieldset>
+        <legend>Termin</legend>
+        <label class="field">Name
+          <input name="name" value={v('name')} required maxlength="200"
+            aria-invalid={invalid('name')} aria-describedby={describedBy('name')} />
+          {err('name') && <span class="field-error" id="name-error">{err('name')}</span>}
+        </label>
+
+        <label class="field">Beschreibung
+          <textarea name="description" rows="5" maxlength="5000"
+            aria-invalid={invalid('description')} aria-describedby={describedBy('description')}
+          >{v('description')}</textarea>
+          {err('description') && <span class="field-error" id="description-error">{err('description')}</span>}
+        </label>
+
+        <label class="field">Kategorie
+          <select name="category" aria-invalid={invalid('category')}>
+            <option value="">Wie Verein</option>
+            {site.categories.map((cat) => (
+              <option value={cat.slug} selected={v('category') === cat.slug}>{cat.label}</option>
+            ))}
+          </select>
+          {err('category') && <span class="field-error" id="category-error">{err('category')}</span>}
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Zeit</legend>
+        <label class="checkbox">
+          <input type="checkbox" name="all_day" value="true" checked={v('all_day') === 'true'} />
+          Ganztägig
+        </label>
+        <div class="field-row">
+          <label class="field">Beginn
+            <input type="datetime-local" name="start_local" value={v('start_local')} required
+              aria-invalid={invalid('start_local')} aria-describedby={describedBy('start_local')} />
+            {err('start_local') && <span class="field-error" id="start_local-error">{err('start_local')}</span>}
+          </label>
+          <label class="field">Ende (optional)
+            <input type="datetime-local" name="end_local" value={v('end_local')}
+              aria-invalid={invalid('end_local')} aria-describedby={describedBy('end_local')} />
+            {err('end_local') && <span class="field-error" id="end_local-error">{err('end_local')}</span>}
+          </label>
+        </div>
+        <label class="field">Zeitzone
+          <input name="timezone" value={v('timezone') || site.instance.timezone}
+            aria-invalid={invalid('timezone')} aria-describedby={describedBy('timezone', 'timezone-hint')} />
+          <span class="hint" id="timezone-hint">z.B. Europe/Berlin</span>
+          {err('timezone') && <span class="field-error" id="timezone-error">{err('timezone')}</span>}
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Ort</legend>
+        <label class="field">Ortsname (optional)
+          <input name="location_name" value={v('location_name')} maxlength="200"
+            aria-invalid={invalid('location_name')} aria-describedby={describedBy('location_name', 'location_name-hint')} />
+          <span class="hint" id="location_name-hint">z.B. „Bürgerhaus“. Leer = Adresse des Vereins.</span>
+          {err('location_name') && <span class="field-error" id="location_name-error">{err('location_name')}</span>}
+        </label>
+        <label class="field">Straße und Hausnummer
+          <input name="address.street" value={v('address.street')} autocomplete="address-line1"
+            aria-invalid={invalid('address.street')} aria-describedby={describedBy('address.street')} />
+          {err('address.street') && <span class="field-error" id="address.street-error">{err('address.street')}</span>}
+        </label>
+        <div class="field-row">
+          <label class="field">PLZ
+            <input name="address.postal_code" value={v('address.postal_code')} autocomplete="postal-code" inputmode="numeric"
+              aria-invalid={invalid('address.postal_code')} aria-describedby={describedBy('address.postal_code')} />
+            {err('address.postal_code') && <span class="field-error" id="address.postal_code-error">{err('address.postal_code')}</span>}
+          </label>
+          <label class="field">Ort
+            <input name="address.locality" value={v('address.locality')} autocomplete="address-level2"
+              aria-invalid={invalid('address.locality')} aria-describedby={describedBy('address.locality')} />
+            {err('address.locality') && <span class="field-error" id="address.locality-error">{err('address.locality')}</span>}
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="form-actions">
+        <button class="btn" type="submit">Termin anlegen</button>
+        <a class="btn ghost" href="/verwaltung/termine">Abbrechen</a>
+      </div>
+    </form>
+  </div>
+</Base>
+)}
+<style>
+  .event-form { display: grid; gap: 2rem; max-inline-size: 42rem; }
+  fieldset { border: 2px solid var(--edge); background: var(--card); box-shadow: var(--hard); padding: 1.25rem; margin: 0; display: grid; gap: 1rem; }
+  legend { font: 800 1.25rem var(--display); text-transform: uppercase; letter-spacing: 0.04em; padding-inline: 0.5rem; }
+  .field-row { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); }
+  .checkbox { display: flex; align-items: baseline; gap: 0.5rem; font: 400 1rem var(--body); text-transform: none; letter-spacing: 0; cursor: pointer; }
+  .checkbox input { inline-size: 1.25rem; block-size: 1.25rem; flex: none; accent-color: var(--rust); }
+  .hint { font: 400 0.8125rem var(--body); text-transform: none; letter-spacing: 0; color: var(--muted); }
+  .field-error { font: 600 0.875rem var(--body); text-transform: none; letter-spacing: 0; color: var(--stamp); }
+  .error-summary { display: grid; gap: 0.5rem; }
+  .form-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+  textarea { min-block-size: 8rem; inline-size: 100%; padding: 0.45rem 0.75rem; font: 400 1rem var(--body); color: var(--ink); background: var(--card); border: 2px solid var(--edge); border-radius: 0; resize: vertical; }
+</style>

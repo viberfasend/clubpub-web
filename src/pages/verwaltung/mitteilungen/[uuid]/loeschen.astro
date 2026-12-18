@@ -1,0 +1,31 @@
+---
+// Spec: §5.11 Delete announcement. POST only.
+import { backendFor, toApiError } from '../../../../lib/api';
+import { resolveSession } from '../../../../lib/auth';
+
+const session = await resolveSession(Astro);
+if (!session.me) {
+  return Astro.redirect('/anmelden', 303);
+}
+
+if (Astro.request.method !== 'POST') {
+  return Astro.redirect('/verwaltung/mitteilungen', 303);
+}
+
+const uuid = Astro.params.uuid!;
+const backend = backendFor(Astro);
+
+try {
+  const { response } = await backend.api.DELETE('/api/v1/me/notes/{uuid}', {
+    params: { path: { uuid } },
+  });
+  if (!response.ok && response.status !== 404 && response.status !== 410) {
+    const err = toApiError(response, null);
+    Astro.response.status = err.status;
+  }
+} catch {
+  Astro.response.status = 503;
+}
+
+return Astro.redirect('/verwaltung/mitteilungen', 303);
+---

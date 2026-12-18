@@ -1,0 +1,110 @@
+---
+// Spec: §5.11 Password change. GET: form. POST: change via backend.
+import Base from '../../layouts/Base.astro';
+import ErrorView from '../../components/ErrorView.astro';
+import { api, siteData } from '../../lib/load';
+import { backendFor, toApiError, unavailableError, type ApiError } from '../../lib/api';
+import { resolveSession } from '../../lib/auth';
+import { fieldMessages, errorMessage } from '../../lib/i18n/errors';
+
+const session = await resolveSession(Astro);
+if (!session.me) {
+  const next = encodeURIComponent(Astro.url.pathname + Astro.url.search);
+  return Astro.redirect(`/anmelden?next=${next}`, 303);
+}
+
+const client = api(Astro);
+const site = await siteData(client);
+const loadError = site.error;
+
+let error: ApiError | undefined;
+let saved = false;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const current = String(form.get('current') ?? '');
+  const newPw = String(form.get('new') ?? '');
+  const repeat = String(form.get('repeat') ?? '');
+
+  if (newPw !== repeat) {
+    error = {
+      status: 422,
+      error: 'validation_failed',
+      message: 'Die Passwörter stimmen nicht überein.',
+      fields: { repeat: 'invalid_format' },
+    };
+    Astro.response.status = 422;
+  } else {
+    const backend = backendFor(Astro);
+    try {
+      const { error: apiErr, response } = await backend.api.PUT('/api/v1/me/password', {
+        body: { current, new: newPw },
+      });
+      if (response.ok) {
+        saved = true;
+      } else {
+        error = toApiError(response, apiErr);
+        Astro.response.status = error.status;
+      }
+    } catch (e) {
+      error = unavailableError(e);
+      Astro.response.status = 503;
+    }
+  }
+}
+
+const fields = error ? fieldMessages(error) : {};
+---
+{loadError || !site.instance ? <ErrorView error={loadError ?? { status: 500, error: 'internal' }} /> : (
+<Base title="Passwort ändern" site={site.instance.name} theme={site.theme}>
+  <div class="hero small"><div class="wrap">
+    <p class="kicker"><a href="/verwaltung">Vereinsbereich</a></p>
+    <h1>Passwort ändern</h1>
+  </div></div>
+  <div class="wrap section">
+    <form method="post" action="/verwaltung/passwort" class="password-form" novalidate>
+      {saved && <p class="success" role="status">Passwort geändert. Alle anderen Sitzungen wurden abgemeldet.</p>}
+      {error && (
+        <div class="error-summary" role="alert">
+          <p class="error">{errorMessage(error)}</p>
+        </div>
+      )}
+
+      <label class="field">Aktuelles Passwort
+        <input type="password" name="current" required autocomplete="current-password"
+          aria-invalid={fields.current ? 'true' : undefined}
+          aria-describedby={fields.current ? 'current-error' : undefined} />
+        {fields.current && <span class="field-error" id="current-error">{fields.current}</span>}
+      </label>
+
+      <label class="field">Neues Passwort
+        <input type="password" name="new" required minlength="15" maxlength="128" autocomplete="new-password"
+          aria-invalid={fields.new ? 'true' : undefined}
+          aria-describedby={fields.new ? 'new-error' : 'new-hint'} />
+        <span class="hint" id="new-hint">Mindestens 15 Zeichen.</span>
+        {fields.new && <span class="field-error" id="new-error">{fields.new}</span>}
+      </label>
+
+      <label class="field">Neues Passwort wiederholen
+        <input type="password" name="repeat" required minlength="15" maxlength="128" autocomplete="new-password"
+          aria-invalid={fields.repeat ? 'true' : undefined}
+          aria-describedby={fields.repeat ? 'repeat-error' : undefined} />
+        {fields.repeat && <span class="field-error" id="repeat-error">{fields.repeat}</span>}
+      </label>
+
+      <div class="form-actions">
+        <button class="btn" type="submit">Passwort ändern</button>
+        <a class="btn ghost" href="/verwaltung">Zurück</a>
+      </div>
+    </form>
+  </div>
+</Base>
+)}
+<style>
+  .password-form { display: grid; gap: 1.5rem; max-inline-size: 34rem; }
+  .hint { font: 400 0.8125rem var(--body); text-transform: none; letter-spacing: 0; color: var(--muted); }
+  .field-error { font: 600 0.875rem var(--body); text-transform: none; letter-spacing: 0; color: var(--stamp); }
+  .error-summary { display: grid; gap: 0.5rem; }
+  .success { margin: 0; padding: 0.75rem 1rem; color: var(--land); background: var(--card); border: 2px solid var(--land); font-weight: 600; }
+  .form-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+</style>

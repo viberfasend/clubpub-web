@@ -1,0 +1,71 @@
+---
+// Spec: §5.8 Login. GET: form. POST: authenticate, relay Set-Cookie, 303.
+import Base from '../layouts/Base.astro';
+import ErrorView from '../components/ErrorView.astro';
+import { api, siteData } from '../lib/load';
+import { backendFor, toApiError, unavailableError, type ApiError } from '../lib/api';
+import { errorMessage } from '../lib/i18n/errors';
+import { loginRedirect, resolveSession } from '../lib/auth';
+
+const client = api(Astro);
+const site = await siteData(client);
+
+// Already logged in? Go straight to the club area.
+const session = await resolveSession(Astro);
+if (session.me) return Astro.redirect(loginRedirect(Astro.url), 303);
+
+let error: ApiError | undefined;
+let email = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  email = String(form.get('email') ?? '').trim();
+  const password = String(form.get('password') ?? '');
+
+  const backend = backendFor(Astro);
+  try {
+    const { data, error: apiErr, response } = await backend.api.POST('/api/v1/auth/login', {
+      body: { email, password },
+    });
+    if (response.ok && data) {
+      // Relay the __Host-session cookie to the browser (§2.1).
+      backend.relayCookies(Astro.response.headers);
+      return Astro.redirect(loginRedirect(Astro.url), 303);
+    }
+    error = toApiError(response, apiErr);
+    Astro.response.status = error.status;
+  } catch (e) {
+    error = unavailableError(e);
+    Astro.response.status = 503;
+  }
+}
+---
+{site.error || !site.instance ? <ErrorView error={site.error ?? { status: 500, error: 'internal' }} /> : (
+  <Base title="Anmelden" site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap">
+      <p class="kicker">Vereinsbereich</p>
+      <h1>Anmelden</h1>
+    </div></div>
+    <div class="wrap section">
+      <form method="post" action="/anmelden" class="panel login" novalidate>
+        {error && <p class="error" role="alert">{errorMessage(error)}</p>}
+        <input type="hidden" name="next" value={Astro.url.searchParams.get('next') ?? ''} />
+        <label class="field">E-Mail-Adresse
+          <input type="email" name="email" value={email} required autocomplete="username"
+            autocapitalize="none" spellcheck="false" autofocus />
+        </label>
+        <label class="field">Passwort
+          <input type="password" name="password" required autocomplete="current-password" />
+        </label>
+        <button class="btn" type="submit">Anmelden</button>
+        <p class="muted">
+          Noch kein Konto? <a href="/registrieren">Verein registrieren</a>
+        </p>
+      </form>
+    </div>
+  </Base>
+)}
+<style>
+  .login { display: grid; gap: 1rem; max-inline-size: 34rem; }
+  .login p { margin: 0; }
+</style>

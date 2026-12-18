@@ -1,0 +1,16 @@
+---
+// Spec: §5.8 Logout. POST only: call backend, relay Set-Cookie, 303 to /.
+import { backendFor } from '../lib/api';
+
+if (Astro.request.method !== 'POST') return Astro.redirect('/', 303);
+
+const backend = backendFor(Astro);
+try {
+  await backend.api.POST('/api/v1/auth/logout', {});
+  // Relay the cookie clearing header to the browser (§2.1).
+  backend.relayCookies(Astro.response.headers);
+} catch {
+  // Backend unreachable — still redirect; the cookie expires server-side.
+}
+return Astro.redirect('/', 303);
+---

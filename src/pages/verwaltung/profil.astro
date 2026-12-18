@@ -1,0 +1,266 @@
+---
+// Spec: §5.11 Club profile. GET: form with current values. POST: PATCH.
+import Base from '../../layouts/Base.astro';
+import ErrorView from '../../components/ErrorView.astro';
+import { api, load, siteData } from '../../lib/load';
+import { backendFor, toApiError, unavailableError, type ApiError } from '../../lib/api';
+import { resolveSession } from '../../lib/auth';
+import { fieldMessages, errorMessage } from '../../lib/i18n/errors';
+import type { ClubPatch } from '../../lib/api/extra';
+
+const session = await resolveSession(Astro);
+if (!session.me) {
+  const next = encodeURIComponent(Astro.url.pathname + Astro.url.search);
+  return Astro.redirect(`/anmelden?next=${next}`, 303);
+}
+
+const client = api(Astro);
+const [site, club] = await Promise.all([
+  siteData(client),
+  load(client.GET('/api/v1/me/club')),
+]);
+
+const loadError = site.error ?? club.error;
+const c = club.data;
+
+let error: ApiError | undefined;
+let saved = false;
+let values: Record<string, string> = {};
+
+if (c) {
+  values = {
+    name: c.name,
+    summary: c.summary,
+    category: c.category,
+    legal_form: c.legal_form ?? 'unregistered',
+    register_nr: c.register_nr ?? '',
+    register_court: c.register_court ?? '',
+    website: c.website ?? '',
+    'address.street': c.address.street ?? '',
+    'address.postal_code': c.address.postal_code ?? '',
+    'address.locality': c.address.locality ?? '',
+    'location.lat': c.location?.lat?.toString() ?? '',
+    'location.lon': c.location?.lon?.toString() ?? '',
+    discoverable: c.discoverable ? 'true' : '',
+  };
+}
+
+if (Astro.request.method === 'POST' && c) {
+  const form = await Astro.request.formData();
+  const str = (name: string) => {
+    const v = form.get(name);
+    return typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
+  };
+
+  for (const [key, value] of form.entries()) {
+    if (typeof value === 'string') values[key] = value;
+  }
+
+  const patch: ClubPatch = {
+    name: str('name') ?? undefined,
+    summary: str('summary') ?? undefined,
+    category: str('category') ?? undefined,
+    legal_form: (str('legal_form') as 'registered' | 'unregistered') ?? undefined,
+    register_nr: str('register_nr'),
+    register_court: str('register_court'),
+    website: str('website'),
+    address: {
+      street: str('address.street'),
+      postal_code: str('address.postal_code'),
+      locality: str('address.locality'),
+    },
+    discoverable: form.get('discoverable') === 'true',
+  };
+
+  const lat = str('location.lat');
+  const lon = str('location.lon');
+  if (lat && lon) {
+    patch.location = { lat: Number(lat), lon: Number(lon) };
+  } else {
+    patch.location = null;
+  }
+
+  const backend = backendFor(Astro);
+  try {
+    const { error: apiErr, response } = await backend.api.PATCH('/api/v1/me/club', {
+      body: patch,
+    });
+    if (response.ok) {
+      saved = true;
+      const refreshed = await load(client.GET('/api/v1/me/club'));
+      if (refreshed.data) {
+        const r = refreshed.data;
+        values = {
+          name: r.name,
+          summary: r.summary,
+          category: r.category,
+          legal_form: r.legal_form ?? 'unregistered',
+          register_nr: r.register_nr ?? '',
+          register_court: r.register_court ?? '',
+          website: r.website ?? '',
+          'address.street': r.address.street ?? '',
+          'address.postal_code': r.address.postal_code ?? '',
+          'address.locality': r.address.locality ?? '',
+          'location.lat': r.location?.lat?.toString() ?? '',
+          'location.lon': r.location?.lon?.toString() ?? '',
+          discoverable: r.discoverable ? 'true' : '',
+        };
+      }
+    } else {
+      error = toApiError(response, apiErr);
+      Astro.response.status = error.status;
+    }
+  } catch (e) {
+    error = unavailableError(e);
+    Astro.response.status = 503;
+  }
+}
+
+const fields = error ? fieldMessages(error) : {};
+const v = (name: string) => values[name] ?? '';
+const err = (name: string) => fields[name];
+const invalid = (name: string) => (err(name) ? 'true' : undefined);
+const describedBy = (name: string, hint?: string) => {
+  const ids = [err(name) ? `${name}-error` : '', hint ? `${name}-hint` : ''].filter(Boolean);
+  return ids.length ? ids.join(' ') : undefined;
+};
+---
+{loadError || !site.instance || !c ? <ErrorView error={loadError ?? { status: 500, error: 'internal' }} /> : (
+<Base title="Profil bearbeiten" site={site.instance.name} theme={site.theme}>
+  <div class="hero small"><div class="wrap">
+    <p class="kicker"><a href="/verwaltung">Vereinsbereich</a></p>
+    <h1>Profil bearbeiten</h1>
+  </div></div>
+  <div class="wrap section">
+    <form method="post" action="/verwaltung/profil" class="profil-form" novalidate>
+      {saved && <p class="success" role="status">Profil gespeichert.</p>}
+      {error && (
+        <div class="error-summary" role="alert">
+          <p class="error">{errorMessage(error)}</p>
+        </div>
+      )}
+
+      <fieldset>
+        <legend>Verein</legend>
+        <label class="field">Name
+          <input name="name" value={v('name')} required maxlength="100"
+            aria-invalid={invalid('name')} aria-describedby={describedBy('name')} />
+          {err('name') && <span class="field-error" id="name-error">{err('name')}</span>}
+        </label>
+
+        <label class="field">Beschreibung
+          <textarea name="summary" rows="5" maxlength="2000"
+            aria-invalid={invalid('summary')} aria-describedby={describedBy('summary', 'summary-hint')}
+          >{v('summary')}</textarea>
+          <span class="hint" id="summary-hint">Wird auf deiner Vereinsseite und im Fediverse gezeigt.</span>
+          {err('summary') && <span class="field-error" id="summary-error">{err('summary')}</span>}
+        </label>
+
+        <label class="field">Kategorie
+          <select name="category" required aria-invalid={invalid('category')}>
+            {site.categories.map((cat) => (
+              <option value={cat.slug} selected={v('category') === cat.slug}>{cat.label}</option>
+            ))}
+          </select>
+          {err('category') && <span class="field-error" id="category-error">{err('category')}</span>}
+        </label>
+
+        <label class="field">Website
+          <input type="url" name="website" value={v('website')} placeholder="https://…"
+            aria-invalid={invalid('website')} aria-describedby={describedBy('website')} />
+          {err('website') && <span class="field-error" id="website-error">{err('website')}</span>}
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Adresse</legend>
+        <label class="field">Straße und Hausnummer
+          <input name="address.street" value={v('address.street')} required autocomplete="address-line1"
+            aria-invalid={invalid('address.street')} aria-describedby={describedBy('address.street')} />
+          {err('address.street') && <span class="field-error" id="address.street-error">{err('address.street')}</span>}
+        </label>
+        <div class="field-row">
+          <label class="field">PLZ
+            <input name="address.postal_code" value={v('address.postal_code')} required autocomplete="postal-code"
+              inputmode="numeric" aria-invalid={invalid('address.postal_code')} aria-describedby={describedBy('address.postal_code')} />
+            {err('address.postal_code') && <span class="field-error" id="address.postal_code-error">{err('address.postal_code')}</span>}
+          </label>
+          <label class="field">Ort
+            <input name="address.locality" value={v('address.locality')} required autocomplete="address-level2"
+              aria-invalid={invalid('address.locality')} aria-describedby={describedBy('address.locality')} />
+            {err('address.locality') && <span class="field-error" id="address.locality-error">{err('address.locality')}</span>}
+          </label>
+        </div>
+
+        <details class="location-optional" open={!!v('location.lat')}>
+          <summary>Koordinaten (optional)</summary>
+          <div class="field-row">
+            <label class="field">Breitengrad
+              <input name="location.lat" value={v('location.lat')} inputmode="decimal" autocomplete="off"
+                aria-invalid={invalid('location.lat')} aria-describedby={describedBy('location.lat')} />
+              {err('location.lat') && <span class="field-error" id="location.lat-error">{err('location.lat')}</span>}
+            </label>
+            <label class="field">Längengrad
+              <input name="location.lon" value={v('location.lon')} inputmode="decimal" autocomplete="off"
+                aria-invalid={invalid('location.lon')} aria-describedby={describedBy('location.lon')} />
+              {err('location.lon') && <span class="field-error" id="location.lon-error">{err('location.lon')}</span>}
+            </label>
+          </div>
+        </details>
+      </fieldset>
+
+      <fieldset>
+        <legend>Rechtsform</legend>
+        <label class="radio">
+          <input type="radio" name="legal_form" value="registered" checked={v('legal_form') === 'registered'} />
+          Eingetragener Verein (e.V.)
+        </label>
+        <label class="radio">
+          <input type="radio" name="legal_form" value="unregistered" checked={v('legal_form') === 'unregistered'} />
+          Nicht eingetragener Verein
+        </label>
+        <label class="field">Registernummer
+          <input name="register_nr" value={v('register_nr')} autocomplete="off"
+            aria-invalid={invalid('register_nr')} aria-describedby={describedBy('register_nr')} />
+          {err('register_nr') && <span class="field-error" id="register_nr-error">{err('register_nr')}</span>}
+        </label>
+        <label class="field">Registergericht
+          <input name="register_court" value={v('register_court')} autocomplete="off"
+            aria-invalid={invalid('register_court')} aria-describedby={describedBy('register_court')} />
+          {err('register_court') && <span class="field-error" id="register_court-error">{err('register_court')}</span>}
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Sichtbarkeit</legend>
+        <label class="checkbox">
+          <input type="checkbox" name="discoverable" value="true" checked={v('discoverable') === 'true'} />
+          Verein in öffentlichen Verzeichnissen auffindbar machen
+        </label>
+        <p class="hint">Wenn deaktiviert, erscheint dein Verein nicht in der öffentlichen Vereinsliste.</p>
+      </fieldset>
+
+      <div class="form-actions">
+        <button class="btn" type="submit">Speichern</button>
+        <a class="btn ghost" href="/verwaltung">Zurück</a>
+      </div>
+    </form>
+  </div>
+</Base>
+)}
+<style>
+  .profil-form { display: grid; gap: 2rem; max-inline-size: 42rem; }
+  fieldset { border: 2px solid var(--edge); background: var(--card); box-shadow: var(--hard); padding: 1.25rem; margin: 0; display: grid; gap: 1rem; }
+  legend { font: 800 1.25rem var(--display); text-transform: uppercase; letter-spacing: 0.04em; padding-inline: 0.5rem; }
+  .field-row { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); }
+  .radio, .checkbox { display: flex; align-items: baseline; gap: 0.5rem; font: 400 1rem var(--body); text-transform: none; letter-spacing: 0; cursor: pointer; }
+  .radio input, .checkbox input { inline-size: 1.25rem; block-size: 1.25rem; flex: none; accent-color: var(--rust); }
+  .hint { font: 400 0.8125rem var(--body); text-transform: none; letter-spacing: 0; color: var(--muted); }
+  .field-error { font: 600 0.875rem var(--body); text-transform: none; letter-spacing: 0; color: var(--stamp); }
+  .error-summary { display: grid; gap: 0.5rem; }
+  .success { margin: 0; padding: 0.75rem 1rem; color: var(--land); background: var(--card); border: 2px solid var(--land); font-weight: 600; }
+  .location-optional summary { cursor: pointer; font: 500 0.8125rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .location-optional[open] summary { margin-block-end: 0.75rem; }
+  .form-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+  textarea { min-block-size: 8rem; inline-size: 100%; padding: 0.45rem 0.75rem; font: 400 1rem var(--body); color: var(--ink); background: var(--card); border: 2px solid var(--edge); border-radius: 0; resize: vertical; }
+</style>

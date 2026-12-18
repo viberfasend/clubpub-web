@@ -3,14 +3,30 @@ import { defineMiddleware } from 'astro:middleware';
 import { config } from './lib/env';
 import { originAllowed } from './lib/origin';
 
+// UI-level kill switch for the registration section (spec §3, §5.10).
+// When REGISTRATION_ENABLED=false, all /registrieren routes return 404
+// before any page code or backend call runs.
+const REGISTRATION_PREFIX = '/registrieren';
+
 export const onRequest = defineMiddleware(async (ctx, next) => {
+  const cfg = config();
+
   // Spec: §2.2 – cross-site form posts are refused.
-  if (!originAllowed(ctx.request, config().publicOrigin)) {
+  if (!originAllowed(ctx.request, cfg.publicOrigin)) {
     return new Response('Anfrage aus Sicherheitsgründen abgelehnt.', {
       status: 403,
       headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
     });
   }
+
+  // Registration kill switch: 404 for all /registrieren paths when disabled.
+  if (!cfg.registrationEnabled && ctx.url.pathname.startsWith(REGISTRATION_PREFIX)) {
+    return new Response('Not Found', {
+      status: 404,
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+    });
+  }
+
   const res = await next();
   res.headers.set('Referrer-Policy', 'same-origin');
   res.headers.set('X-Content-Type-Options', 'nosniff');

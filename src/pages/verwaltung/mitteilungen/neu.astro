@@ -1,0 +1,82 @@
+---
+// Spec: §5.11 Create announcement. GET: form. POST: create via backend.
+import Base from '../../../layouts/Base.astro';
+import ErrorView from '../../../components/ErrorView.astro';
+import { api, siteData } from '../../../lib/load';
+import { backendFor, toApiError, unavailableError, type ApiError } from '../../../lib/api';
+import { resolveSession } from '../../../lib/auth';
+import { fieldMessages, errorMessage } from '../../../lib/i18n/errors';
+
+const session = await resolveSession(Astro);
+if (!session.me) {
+  const next = encodeURIComponent(Astro.url.pathname + Astro.url.search);
+  return Astro.redirect(`/anmelden?next=${next}`, 303);
+}
+
+const client = api(Astro);
+const site = await siteData(client);
+const loadError = site.error;
+
+let error: ApiError | undefined;
+let content = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  content = String(form.get('content') ?? '').trim();
+
+  const backend = backendFor(Astro);
+  try {
+    const { data, error: apiErr, response } = await backend.api.POST('/api/v1/me/notes', {
+      body: { content },
+    });
+    if (response.ok && data) {
+      return Astro.redirect('/verwaltung/mitteilungen', 303);
+    }
+    error = toApiError(response, apiErr);
+    Astro.response.status = error.status;
+  } catch (e) {
+    error = unavailableError(e);
+    Astro.response.status = 503;
+  }
+}
+
+const fields = error ? fieldMessages(error) : {};
+---
+{loadError || !site.instance ? <ErrorView error={loadError ?? { status: 500, error: 'internal' }} /> : (
+<Base title="Neue Mitteilung" site={site.instance.name} theme={site.theme}>
+  <div class="hero small"><div class="wrap">
+    <p class="kicker"><a href="/verwaltung/mitteilungen">Mitteilungen</a></p>
+    <h1>Neue Mitteilung</h1>
+  </div></div>
+  <div class="wrap section">
+    <form method="post" action="/verwaltung/mitteilungen/neu" class="note-form" novalidate>
+      {error && (
+        <div class="error-summary" role="alert">
+          <p class="error">{errorMessage(error)}</p>
+        </div>
+      )}
+      <label class="field">Mitteilung
+        <textarea name="content" rows="5" required maxlength="500"
+          placeholder="Was gibt es Neues bei deinem Verein?"
+          aria-invalid={fields.content ? 'true' : undefined}
+          aria-describedby={fields.content ? 'content-error' : 'content-hint'}
+        >{content}</textarea>
+        <span class="hint" id="content-hint">Maximal 500 Zeichen. Wird im Fediverse verbreitet.</span>
+        {fields.content && <span class="field-error" id="content-error">{fields.content}</span>}
+      </label>
+      <div class="form-actions">
+        <button class="btn" type="submit">Veröffentlichen</button>
+        <a class="btn ghost" href="/verwaltung/mitteilungen">Abbrechen</a>
+      </div>
+    </form>
+  </div>
+</Base>
+)}
+<style>
+  .note-form { display: grid; gap: 1.5rem; max-inline-size: 42rem; }
+  .hint { font: 400 0.8125rem var(--body); text-transform: none; letter-spacing: 0; color: var(--muted); }
+  .field-error { font: 600 0.875rem var(--body); text-transform: none; letter-spacing: 0; color: var(--stamp); }
+  .error-summary { display: grid; gap: 0.5rem; }
+  .form-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+  textarea { min-block-size: 8rem; inline-size: 100%; padding: 0.45rem 0.75rem; font: 400 1rem var(--body); color: var(--ink); background: var(--card); border: 2px solid var(--edge); border-radius: 0; resize: vertical; }
+</style>

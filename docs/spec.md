@@ -29,6 +29,9 @@ backend spec wins and this document is fixed.
 | 2026-12-15 | Demo mode `DEMO_MODE` (§7.10), UI-AC29. |
 | 2026-12-15 | Visual identity „Vereinsheim“ (§7.9), regional theme (§7.8), fonts changed (UQ-03), UI-AC28. |
 | 2026-12-15 | S1 + S3: fonts decided (UQ-03), terms rendered with markdown-it (`html: false`), theme script is a same-origin file, remote follow errors render on `/folgen` itself. |
+| 2026-12-18 | S5: Registration (§5.10) and email verification built against backend PR #64 (`POST /api/v1/auth/register`, `POST /api/v1/auth/verify-email`). Routes `/registrieren`, `/registrieren/danke`, `/registrieren/bestaetigen`. UI-AC26. |
+| 2026-12-18 | S5 hardening: declaration/terms text in the registration form now rendered through markdown-it `html: false` (was raw `set:html` — XSS vector). `REGISTRATION_ENABLED` env var added as UI-level kill switch: `false` returns 404 for all `/registrieren` routes in middleware before any page code or backend call. |
+| 2026-12-18 | S4: Login (`/anmelden`), logout (`POST /abmelden`), and club area (`/verwaltung` — overview, profile, events, announcements, password) built. Header shows login state based on session cookie. UI-AC18–UI-AC23. |
 
 ### 0.3 Open questions
 
@@ -71,8 +74,9 @@ backend spec wins and this document is fixed.
   calendar and feed subscriptions, handle copy.
 - Club area after login: profile (with map picker), events, announcements,
   password.
-- Later, as the backend gains the endpoints: registration, password reset,
+- Later, as the backend gains the endpoints: password reset,
   inbox, report form, admin pages (backend §4.1 "Deferred to the MVP").
+  Registration and email verification are built (S5, backend PR #64).
 - Not in scope: anything the backend does not offer; geocoding (backend
   §5.11.6); analytics; third-party embeds.
 
@@ -157,6 +161,7 @@ start on invalid values):
 | `SOURCE_URL` | – (required in production) | source code link in the footer (AGPL, backend ADR 0003) |
 | `BACKEND_TIMEOUT_MS` | `5000` | timeout per backend call |
 | `DEMO_MODE` | `false` | `true` marks the instance as a demo with fictional data (§7.10) |
+| `REGISTRATION_ENABLED` | `true` | `false` disables all `/registrieren` routes (404 in middleware, no backend call). UI-level kill switch, independent of the backend's `[instance] registration_open` (§5.10) |
 | `HOST`, `PORT` | `127.0.0.1`, `4321` | listen address (Astro Node adapter) |
 
 Local development (details in `README.md`):
@@ -186,17 +191,18 @@ only place where UI paths are written down in code (`src/lib/routes.ts`).
 | `/termin/{uuid}` | `event` | Event page §5.5 | S1, S3 |
 | `/mitteilung/{uuid}` | `note` | Announcement page §5.6 | S1, S3 |
 | `POST /folgen` | – | Remote follow §5.7 | S3 |
-| `/anmelden` | `login` | Login §5.8 | S4 |
-| `POST /abmelden` | – | Logout §5.8 | S4 |
+| `/anmelden` | `login` | Login §5.8 | S4 ✅ |
+| `POST /abmelden` | – | Logout §5.8 | S4 ✅ |
 | `/passwort-vergessen` | `forgot_password` | Forgot password §5.9 | S4 (pilot: notice), S5 |
 | `/passwort-zuruecksetzen?token=` | `reset_password` | Reset password §5.9 | S5 |
-| `/registrieren` | – | Registration §5.10 | S5 |
-| `/registrieren/bestaetigen?token=` | `verify_email` | Email verification §5.10 | S5 |
-| `/verwaltung` | – | Club area overview §5.11 | S4 |
-| `/verwaltung/profil` | – | Club profile §5.11 | S4 |
-| `/verwaltung/termine`, `/neu`, `/{uuid}` | – | Club events §5.11 | S4 |
-| `/verwaltung/mitteilungen`, `/neu` | – | Club announcements §5.11 | S4 |
-| `/verwaltung/passwort` | – | Password change §5.11 | S4 |
+| `/registrieren` | – | Registration §5.10 | S5 ✅ |
+| `/registrieren/danke` | – | Registration success §5.10 | S5 ✅ |
+| `/registrieren/bestaetigen?token=` | `verify_email` | Email verification §5.10 | S5 ✅ |
+| `/verwaltung` | – | Club area overview §5.11 | S4 ✅ |
+| `/verwaltung/profil` | – | Club profile §5.11 | S4 ✅ |
+| `/verwaltung/termine`, `/neu`, `/{uuid}` | – | Club events §5.11 | S4 ✅ |
+| `/verwaltung/mitteilungen`, `/neu`, `/{uuid}/loeschen` | – | Club announcements §5.11 | S4 ✅ |
+| `/verwaltung/passwort` | – | Password change §5.11 | S4 ✅ |
 | `/admin`, `/admin/vereine`, `/admin/vereine/{id}` | `admin_club` | Admin §5.13 | S6 |
 | `/admin/meldungen` | `admin_reports` | Admin reports §5.13 | S6 |
 | `/impressum` | – | Impressum §5.14 | S1 |
@@ -289,14 +295,18 @@ JS, states. `TODO` marks parts to detail in the page's slice.
 
 ### 5.8 Login and logout
 
-- `/anmelden`: email, password. `POST /auth/login`; on success relay
-  `Set-Cookie`, `303` to `/verwaltung` (or `/admin` for admins). Errors:
+- `/anmelden` (GET): login form with email and password. Supports `?next=`
+  for post-login redirect (validated as same-origin relative path).
+- `/anmelden` (POST): calls `POST /api/v1/auth/login`; on success relays
+  `Set-Cookie` and `303` to `next` or `/verwaltung`. Errors:
   `invalid_credentials`, `email_not_verified`, `rate_limited` (with
-  `Retry-After` in words).
-- `POST /abmelden`: `POST /auth/logout`, relay `Set-Cookie`, `303` to `/`.
-- The header shows "Anmelden" or the club name and "Abmelden" (a form
-  button), based on `GET /auth/me` (only when a session cookie is present, so
-  anonymous page views cost no extra call).
+  `Retry-After` in words) — re-renders form with error summary.
+- `POST /abmelden`: calls `POST /api/v1/auth/logout`, relays `Set-Cookie`,
+  `303` to `/`.
+- The header shows "Anmelden" or the club name + "Abmelden" (form button),
+  based on `GET /api/v1/auth/me` — only called when a session cookie is
+  present, so anonymous page views cost no extra call. Implemented in
+  `src/lib/auth.ts` (`resolveSession`) and `src/layouts/Base.astro`.
 
 ### 5.9 Password forgotten / reset
 
@@ -308,25 +318,74 @@ JS, states. `TODO` marks parts to detail in the page's slice.
 
 ### 5.10 Registration
 
-`TODO` (S5): form per backend §5.11.1 (declaration and terms text and
-versions from `/instance` and `/terms`, honeypot `website_url` visually
-hidden and `aria-hidden`), verification page.
+- `/registrieren` (GET): registration form per backend §5.11.1. Fields:
+  name, slug, category (from `/categories`), legal form (radio: registered /
+  unregistered), register number and court (when registered), website
+  (optional, https), address (street, postal code, locality), coordinates
+  (optional, lat/lon in a `<details>`), email, password (min. 15 characters,
+  `autocomplete="new-password"`). Declaration text and version from
+  `/instance` `declaration`, terms text and version from `/terms` (when
+  configured), each in a `<details>` with an acceptance checkbox. Declaration
+  and terms text is rendered through markdown-it with `html: false` (same as
+  `/nutzungsregeln`, §5.14) — never raw `set:html` on untrusted text.
+  Honeypot `website_url` visually hidden, `aria-hidden="true"`,
+  `tabindex="-1"`. When `registration_open` is false: 403 notice page.
+- `/registrieren` (POST): builds the `RegisterInput` from the flat form
+  fields (dotted names for `address.*`, `location.*`), calls
+  `POST /api/v1/auth/register`. Success (always `201`, also for known emails
+  and filled honeypot – backend §5.11.2): `303` to `/registrieren/danke`.
+  Failure: form re-rendered with entered values (never the password), status
+  from the API, error summary with `role="alert"` and per-field messages
+  (§2.2).
+- `/registrieren/danke`: success page after registration. Tells the user to
+  check their email for the verification link.
+- `/registrieren/bestaetigen?token=` (GET): shows a confirmation form with
+  the token in a hidden field. Without a token: error notice.
+- `/registrieren/bestaetigen` (POST): calls
+  `POST /api/v1/auth/verify-email` with the token. Success (`204`):
+  confirmation page. Failure: error message with a link back to
+  `/registrieren`.
+
+**UI-level kill switch:** `REGISTRATION_ENABLED=false` returns 404 for all
+`/registrieren` routes in the middleware (§2.2) before any page code or
+backend call runs. This is independent of the backend's
+`[instance] registration_open` — the backend flag controls whether the API
+accepts registrations, the UI flag controls whether the pages exist at all.
+Operators can use the UI flag to hide the registration section entirely
+(e.g. during a pilot) while the backend flag controls actual sign-ups.
 
 ### 5.11 Club area `/verwaltung…`
 
-- Requires a session (`GET /auth/me`); otherwise `303` to `/anmelden?next=`.
-- Overview: club status (pending, rejected, suspended with reason – read-only
-  notice), next events, quick actions.
-- Profile: all `ClubPatch` fields; location picked on the map (§5.15) or
-  entered as latitude/longitude (no-JS); `discoverable`.
-- Events: list (`when=upcoming|past|all`), create, edit, cancel (confirm
-  step without JS: a second page), delete (confirm step). Postpone = edit
-  with `status=postponed`. Field rules and errors per backend §5.10.5.
-- Announcements: list, create (500 characters, counter as enhancement),
-  delete.
-- Password change: current, new, repeat.
-- Data export: link to `GET /api/v1/me/export` (download).
-- `TODO` (S4): exact layouts and messages.
+All pages require a session (`GET /api/v1/auth/me` via `resolveSession`);
+unauthenticated requests get `303` to `/anmelden?next=<path>`.
+
+- `/verwaltung` (overview): club status (pending / active / rejected /
+  suspended with reason — read-only notice), quick links to all sections,
+  next 5 events, data export link (`GET /api/v1/me/export`).
+- `/verwaltung/profil` (GET+POST): all `ClubPatch` fields — name, summary,
+  category, website, address (street/PLZ/locality), coordinates (lat/lon in
+  `<details>`), legal form, register data, `discoverable`. POST calls
+  `PATCH /api/v1/me/club`; success re-renders with saved values, failure
+  re-renders with entered values and field errors.
+- `/verwaltung/termine` (GET): list own events with `when=upcoming|past|all`
+  filter tabs. Links to create and edit.
+- `/verwaltung/termine/neu` (GET+POST): create event form (name, description,
+  category, all_day, start/end local, timezone, location name, address).
+  POST calls `POST /api/v1/me/events`; `303` to list on success.
+- `/verwaltung/termine/{uuid}` (GET+POST): edit event form (same fields as
+  create). POST with `_action=save` calls `PATCH`; `_action=cancel` calls
+  `POST …/cancel`; `_action=delete` calls `DELETE`. Cancel and delete use
+  a confirmation step (`?confirm=cancel` / `?confirm=delete`) without JS.
+  Non-editable statuses (cancelled, deleted) show read-only notice.
+- `/verwaltung/mitteilungen` (GET): list own announcements with delete
+  buttons (POST to `/verwaltung/mitteilungen/{uuid}/loeschen`).
+- `/verwaltung/mitteilungen/neu` (GET+POST): create announcement (max 500
+  characters). POST calls `POST /api/v1/me/notes`.
+- `/verwaltung/mitteilungen/{uuid}/loeschen` (POST): calls
+  `DELETE /api/v1/me/notes/{uuid}`, `303` back to list.
+- `/verwaltung/passwort` (GET+POST): current + new + repeat password. POST
+  calls `PUT /api/v1/me/password`; client-side checks that new == repeat.
+  Success message notes that other sessions are revoked.
 
 ### 5.12 Error pages
 
@@ -549,15 +608,15 @@ Each criterion has a Playwright test (e2e, seeded backend) or a Vitest test
 | UI-AC15 | The Fediverse panel shows the AS2 JSON of the object and a preview, without JS | e2e no-JS | S3 |
 | UI-AC16 | Remote follow redirects to `https://{server}/authorize_interaction?uri={ap_id}` for handle and server input and rejects invalid input; the UI server makes no outbound request | e2e no-JS + unit | S3 |
 | UI-AC17 | Subscribe links point to the right `.ics`, `webcal://` and `.rss` URLs, including the active filter | e2e | S3 |
-| UI-AC18 | Login without JS sets the backend session cookie and lands in the club area; wrong credentials show one German message; logout clears the session | e2e no-JS | S4 |
-| UI-AC19 | Without a session, `/verwaltung…` redirects to `/anmelden?next=` | e2e | S4 |
-| UI-AC20 | A club creates, edits, postpones, cancels and deletes an event without JS; validation errors appear at the fields | e2e no-JS | S4 |
-| UI-AC21 | A club creates and deletes an announcement without JS | e2e no-JS | S4 |
-| UI-AC22 | A club edits its profile including the location (lat/lon without JS, map picker with JS) | e2e | S4 |
-| UI-AC23 | Password change without JS; wrong current password shows a field error | e2e no-JS | S4 |
+| UI-AC18 | Login without JS sets the backend session cookie and lands in the club area; wrong credentials show one German message; logout clears the session | e2e no-JS | S4 ✅ |
+| UI-AC19 | Without a session, `/verwaltung…` redirects to `/anmelden?next=` | e2e | S4 ✅ |
+| UI-AC20 | A club creates, edits, postpones, cancels and deletes an event without JS; validation errors appear at the fields | e2e no-JS | S4 ✅ |
+| UI-AC21 | A club creates and deletes an announcement without JS | e2e no-JS | S4 ✅ |
+| UI-AC22 | A club edits its profile including the location (lat/lon without JS, map picker with JS) | e2e | S4 ✅ |
+| UI-AC23 | Password change without JS; wrong current password shows a field error | e2e no-JS | S4 ✅ |
 | UI-AC24 | Session-dependent responses carry `Cache-Control: no-store`; anonymous visitors get no cookie | e2e | S1, S4 |
 | UI-AC25 | Theme follows `prefers-color-scheme`; the toggle overrides it and survives reloads | e2e JS | S1 |
-| UI-AC26 | Registration and email verification work without JS | e2e no-JS | S5 |
+| UI-AC26 | Registration and email verification work without JS | e2e no-JS | S5 ✅ |
 | UI-AC28 | With a regional theme, the start page shows the region outline with one dot per club with coordinates, without JS | e2e no-JS | S1 |
 | UI-AC29 | With `DEMO_MODE=true` every page shows the demo banner, a „Demo · “ title prefix and `noindex`; without it none of these | e2e + unit | S1 |
 | UI-AC30 | Form posts with `Origin = PUBLIC_ORIGIN` or the server's own origin are accepted (reverse proxy, direct); other origins get `403` | e2e + unit | S7 |

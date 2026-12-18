@@ -13,6 +13,7 @@ export function config(): Config {
       SOURCE_URL: getSecret('SOURCE_URL'),
       BACKEND_TIMEOUT_MS: getSecret('BACKEND_TIMEOUT_MS')?.toString(),
       DEMO_MODE: getSecret('DEMO_MODE'),
+      REGISTRATION_ENABLED: getSecret('REGISTRATION_ENABLED'),
     },
     import.meta.env.PROD,
   );

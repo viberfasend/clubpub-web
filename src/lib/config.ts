@@ -12,6 +12,13 @@ export interface Config {
   backendTimeoutMs: number;
   /** Demo instance with fictional data (spec §7.10). */
   demo: boolean;
+  /**
+   * Whether the registration pages (/registrieren…) are enabled.
+   * When false, all registration routes return 404 and no backend call is made.
+   * Independent of the backend's `[instance] registration_open` — this is a
+   * UI-level kill switch (spec §3, §5.10).
+   */
+  registrationEnabled: boolean;
 }
 
 export class ConfigError extends Error {}
@@ -63,11 +70,19 @@ export function parseConfig(env: Env, production: boolean): Config {
     throw new ConfigError(`DEMO_MODE must be true or false: ${env.DEMO_MODE}`);
   }
 
+  const regRaw = (env.REGISTRATION_ENABLED ?? '').trim().toLowerCase();
+  if (!['', 'true', '1', 'false', '0'].includes(regRaw)) {
+    throw new ConfigError(`REGISTRATION_ENABLED must be true or false: ${env.REGISTRATION_ENABLED}`);
+  }
+
   return {
     demo: demoRaw === 'true' || demoRaw === '1',
     backendUrl: backend.origin + backend.pathname.replace(/\/$/, ''),
     publicOrigin: pub.origin,
     sourceUrl,
     backendTimeoutMs: timeout,
+    // Default: enabled. Set REGISTRATION_ENABLED=false to disable all
+    // /registrieren routes at the UI level (404, no backend call).
+    registrationEnabled: regRaw !== 'false' && regRaw !== '0',
   };
 }

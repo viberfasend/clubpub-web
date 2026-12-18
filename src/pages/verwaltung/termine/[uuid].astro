@@ -1,0 +1,304 @@
+---
+// Spec: §5.11 Edit event. GET: form with current values.
+// POST with _action=save: patch. _action=cancel: cancel. _action=delete: delete.
+import Base from '../../../layouts/Base.astro';
+import ErrorView from '../../../components/ErrorView.astro';
+import { api, load, siteData } from '../../../lib/load';
+import { backendFor, toApiError, unavailableError, type ApiError } from '../../../lib/api';
+import { resolveSession } from '../../../lib/auth';
+import { fieldMessages, errorMessage } from '../../../lib/i18n/errors';
+import type { EventPatch } from '../../../lib/api/extra';
+
+const session = await resolveSession(Astro);
+if (!session.me) {
+  const next = encodeURIComponent(Astro.url.pathname + Astro.url.search);
+  return Astro.redirect(`/anmelden?next=${next}`, 303);
+}
+
+const uuid = Astro.params.uuid!;
+const client = api(Astro);
+const [site, event] = await Promise.all([
+  siteData(client),
+  load(client.GET('/api/v1/me/events/{uuid}', { params: { path: { uuid } } })),
+]);
+
+const loadError = site.error ?? event.error;
+const e = event.data;
+
+let error: ApiError | undefined;
+let values: Record<string, string> = {};
+let confirmDelete = Astro.url.searchParams.get('confirm') === 'delete';
+let confirmCancel = Astro.url.searchParams.get('confirm') === 'cancel';
+
+if (e) {
+  values = {
+    name: e.name,
+    description: e.description,
+    category: e.category_own ?? '',
+    all_day: e.all_day ? 'true' : '',
+    start_local: e.start_local,
+    end_local: e.end_local ?? '',
+    timezone: e.timezone,
+    location_name: e.location.name ?? '',
+    'address.street': e.location.address.street ?? '',
+    'address.postal_code': e.location.address.postal_code ?? '',
+    'address.locality': e.location.address.locality ?? '',
+    'location.lat': e.location.location?.lat?.toString() ?? '',
+    'location.lon': e.location.location?.lon?.toString() ?? '',
+  };
+}
+
+if (Astro.request.method === 'POST' && e) {
+  const form = await Astro.request.formData();
+  const action = String(form.get('_action') ?? 'save');
+  const backend = backendFor(Astro);
+
+  if (action === 'delete') {
+    try {
+      const { response } = await backend.api.DELETE('/api/v1/me/events/{uuid}', {
+        params: { path: { uuid } },
+      });
+      if (response.ok || response.status === 404 || response.status === 410) {
+        return Astro.redirect('/verwaltung/termine', 303);
+      }
+      error = toApiError(response, null);
+      Astro.response.status = error.status;
+    } catch (err) {
+      error = unavailableError(err);
+      Astro.response.status = 503;
+    }
+  } else if (action === 'cancel') {
+    try {
+      const { error: apiErr, response } = await backend.api.POST('/api/v1/me/events/{uuid}/cancel', {
+        params: { path: { uuid } },
+      });
+      if (response.ok) {
+        return Astro.redirect(`/verwaltung/termine/${uuid}`, 303);
+      }
+      error = toApiError(response, apiErr);
+      Astro.response.status = error.status;
+    } catch (err) {
+      error = unavailableError(err);
+      Astro.response.status = 503;
+    }
+  } else {
+    const str = (name: string) => {
+      const v = form.get(name);
+      return typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
+    };
+
+    for (const [key, value] of form.entries()) {
+      if (typeof value === 'string' && key !== '_action') values[key] = value;
+    }
+
+    const patch: EventPatch = {
+      name: str('name') ?? undefined,
+      description: str('description'),
+      category: str('category'),
+      all_day: form.get('all_day') === 'true',
+      start_local: str('start_local') ?? undefined,
+      end_local: str('end_local'),
+      timezone: str('timezone') ?? undefined,
+      location_name: str('location_name'),
+      address: {
+        street: str('address.street'),
+        postal_code: str('address.postal_code'),
+        locality: str('address.locality'),
+      },
+    };
+
+    const lat = str('location.lat');
+    const lon = str('location.lon');
+    if (lat && lon) {
+      patch.location = { lat: Number(lat), lon: Number(lon) };
+    } else {
+      patch.location = null;
+    }
+
+    try {
+      const { error: apiErr, response } = await backend.api.PATCH('/api/v1/me/events/{uuid}', {
+        params: { path: { uuid } },
+        body: patch,
+      });
+      if (response.ok) {
+        return Astro.redirect(`/verwaltung/termine/${uuid}`, 303);
+      }
+      error = toApiError(response, apiErr);
+      Astro.response.status = error.status;
+    } catch (err) {
+      error = unavailableError(err);
+      Astro.response.status = 503;
+    }
+  }
+}
+
+const fields = error ? fieldMessages(error) : {};
+const v = (name: string) => values[name] ?? '';
+const err = (name: string) => fields[name];
+const invalid = (name: string) => (err(name) ? 'true' : undefined);
+const describedBy = (name: string, hint?: string) => {
+  const ids = [err(name) ? `${name}-error` : '', hint ? `${name}-hint` : ''].filter(Boolean);
+  return ids.length ? ids.join(' ') : undefined;
+};
+
+const isEditable = e && (e.status === 'scheduled' || e.status === 'postponed');
+---
+{loadError || !site.instance || !e ? <ErrorView error={loadError ?? { status: 500, error: 'internal' }} /> : (
+<Base title={`Termin: ${e.name}`} site={site.instance.name} theme={site.theme}>
+  <div class="hero small"><div class="wrap">
+    <p class="kicker"><a href="/verwaltung/termine">Termine</a></p>
+    <h1>{e.name}</h1>
+    {e.status !== 'scheduled' && (
+      <p class="lead">Status: <strong>{e.status === 'cancelled' ? 'Abgesagt' : e.status === 'postponed' ? 'Verschoben' : e.status}</strong></p>
+    )}
+  </div></div>
+  <div class="wrap section">
+    {error && (
+      <div class="error-summary" role="alert">
+        <p class="error">{errorMessage(error)}</p>
+      </div>
+    )}
+
+    {confirmDelete ? (
+      <div class="panel confirm-box">
+        <h2>Termin wirklich löschen?</h2>
+        <p>Der Termin „{e.name}“ wird endgültig gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.</p>
+        <form method="post" action={`/verwaltung/termine/${uuid}`} class="confirm-actions">
+          <input type="hidden" name="_action" value="delete" />
+          <button class="btn danger" type="submit">Endgültig löschen</button>
+          <a class="btn ghost" href={`/verwaltung/termine/${uuid}`}>Abbrechen</a>
+        </form>
+      </div>
+    ) : confirmCancel ? (
+      <div class="panel confirm-box">
+        <h2>Termin absagen?</h2>
+        <p>Der Termin „{e.name}“ wird als abgesagt markiert. Die Absage wird im Fediverse verbreitet.</p>
+        <form method="post" action={`/verwaltung/termine/${uuid}`} class="confirm-actions">
+          <input type="hidden" name="_action" value="cancel" />
+          <button class="btn" type="submit">Termin absagen</button>
+          <a class="btn ghost" href={`/verwaltung/termine/${uuid}`}>Abbrechen</a>
+        </form>
+      </div>
+    ) : isEditable ? (
+      <form method="post" action={`/verwaltung/termine/${uuid}`} class="event-form" novalidate>
+        <fieldset>
+          <legend>Termin</legend>
+          <label class="field">Name
+            <input name="name" value={v('name')} required maxlength="200"
+              aria-invalid={invalid('name')} aria-describedby={describedBy('name')} />
+            {err('name') && <span class="field-error" id="name-error">{err('name')}</span>}
+          </label>
+          <label class="field">Beschreibung
+            <textarea name="description" rows="5" maxlength="5000"
+              aria-invalid={invalid('description')} aria-describedby={describedBy('description')}
+            >{v('description')}</textarea>
+            {err('description') && <span class="field-error" id="description-error">{err('description')}</span>}
+          </label>
+          <label class="field">Kategorie
+            <select name="category" aria-invalid={invalid('category')}>
+              <option value="">Wie Verein</option>
+              {site.categories.map((cat) => (
+                <option value={cat.slug} selected={v('category') === cat.slug}>{cat.label}</option>
+              ))}
+            </select>
+            {err('category') && <span class="field-error" id="category-error">{err('category')}</span>}
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Zeit</legend>
+          <label class="checkbox">
+            <input type="checkbox" name="all_day" value="true" checked={v('all_day') === 'true'} />
+            Ganztägig
+          </label>
+          <div class="field-row">
+            <label class="field">Beginn
+              <input type="datetime-local" name="start_local" value={v('start_local')} required
+                aria-invalid={invalid('start_local')} aria-describedby={describedBy('start_local')} />
+              {err('start_local') && <span class="field-error" id="start_local-error">{err('start_local')}</span>}
+            </label>
+            <label class="field">Ende (optional)
+              <input type="datetime-local" name="end_local" value={v('end_local')}
+                aria-invalid={invalid('end_local')} aria-describedby={describedBy('end_local')} />
+              {err('end_local') && <span class="field-error" id="end_local-error">{err('end_local')}</span>}
+            </label>
+          </div>
+          <label class="field">Zeitzone
+            <input name="timezone" value={v('timezone')}
+              aria-invalid={invalid('timezone')} aria-describedby={describedBy('timezone')} />
+            {err('timezone') && <span class="field-error" id="timezone-error">{err('timezone')}</span>}
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Ort</legend>
+          <label class="field">Ortsname (optional)
+            <input name="location_name" value={v('location_name')} maxlength="200"
+              aria-invalid={invalid('location_name')} aria-describedby={describedBy('location_name')} />
+            {err('location_name') && <span class="field-error" id="location_name-error">{err('location_name')}</span>}
+          </label>
+          <label class="field">Straße und Hausnummer
+            <input name="address.street" value={v('address.street')} autocomplete="address-line1"
+              aria-invalid={invalid('address.street')} aria-describedby={describedBy('address.street')} />
+            {err('address.street') && <span class="field-error" id="address.street-error">{err('address.street')}</span>}
+          </label>
+          <div class="field-row">
+            <label class="field">PLZ
+              <input name="address.postal_code" value={v('address.postal_code')} autocomplete="postal-code" inputmode="numeric"
+                aria-invalid={invalid('address.postal_code')} aria-describedby={describedBy('address.postal_code')} />
+              {err('address.postal_code') && <span class="field-error" id="address.postal_code-error">{err('address.postal_code')}</span>}
+            </label>
+            <label class="field">Ort
+              <input name="address.locality" value={v('address.locality')} autocomplete="address-level2"
+                aria-invalid={invalid('address.locality')} aria-describedby={describedBy('address.locality')} />
+              {err('address.locality') && <span class="field-error" id="address.locality-error">{err('address.locality')}</span>}
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="form-actions">
+          <button class="btn" type="submit" name="_action" value="save">Speichern</button>
+          <a class="btn ghost" href="/verwaltung/termine">Zurück</a>
+        </div>
+      </form>
+    ) : (
+      <div class="panel">
+        <p>Dieser Termin kann nicht mehr bearbeitet werden (Status: {e.status}).</p>
+        <p><a class="btn ghost" href="/verwaltung/termine">Zurück zur Übersicht</a></p>
+      </div>
+    )}
+
+    {isEditable && !confirmDelete && !confirmCancel && (
+      <div class="danger-zone">
+        <h2>Gefahrenbereich</h2>
+        <div class="danger-actions">
+          {e.status === 'scheduled' && (
+            <a class="btn ghost" href={`/verwaltung/termine/${uuid}?confirm=cancel`}>Termin absagen</a>
+          )}
+          <a class="btn danger" href={`/verwaltung/termine/${uuid}?confirm=delete`}>Termin löschen</a>
+        </div>
+      </div>
+    )}
+  </div>
+</Base>
+)}
+<style>
+  .event-form { display: grid; gap: 2rem; max-inline-size: 42rem; }
+  fieldset { border: 2px solid var(--edge); background: var(--card); box-shadow: var(--hard); padding: 1.25rem; margin: 0; display: grid; gap: 1rem; }
+  legend { font: 800 1.25rem var(--display); text-transform: uppercase; letter-spacing: 0.04em; padding-inline: 0.5rem; }
+  .field-row { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); }
+  .checkbox { display: flex; align-items: baseline; gap: 0.5rem; font: 400 1rem var(--body); text-transform: none; letter-spacing: 0; cursor: pointer; }
+  .checkbox input { inline-size: 1.25rem; block-size: 1.25rem; flex: none; accent-color: var(--rust); }
+  .hint { font: 400 0.8125rem var(--body); text-transform: none; letter-spacing: 0; color: var(--muted); }
+  .field-error { font: 600 0.875rem var(--body); text-transform: none; letter-spacing: 0; color: var(--stamp); }
+  .error-summary { display: grid; gap: 0.5rem; margin-block-end: 1rem; }
+  .form-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+  textarea { min-block-size: 8rem; inline-size: 100%; padding: 0.45rem 0.75rem; font: 400 1rem var(--body); color: var(--ink); background: var(--card); border: 2px solid var(--edge); border-radius: 0; resize: vertical; }
+  .danger-zone { margin-block-start: 3rem; padding-block-start: 2rem; border-block-start: 2px solid var(--rule); }
+  .danger-zone h2 { font-size: 1.25rem; color: var(--stamp); margin-block-end: 1rem; }
+  .danger-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+  .btn.danger { background: var(--stamp); color: var(--on-rust); }
+  .confirm-box { max-inline-size: 34rem; display: grid; gap: 1rem; }
+  .confirm-box h2 { color: var(--stamp); }
+  .confirm-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+</style>

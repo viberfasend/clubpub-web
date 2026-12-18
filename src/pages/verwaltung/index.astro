@@ -1,0 +1,135 @@
+---
+// Spec: §5.11 Club area overview. Requires session; 303 to /anmelden if not.
+import Base from '../../layouts/Base.astro';
+import ErrorView from '../../components/ErrorView.astro';
+import { api, load, siteData } from '../../lib/load';
+import { resolveSession } from '../../lib/auth';
+
+const session = await resolveSession(Astro);
+if (!session.me) {
+  const next = encodeURIComponent(Astro.url.pathname + Astro.url.search);
+  return Astro.redirect(`/anmelden?next=${next}`, 303);
+}
+
+const client = api(Astro);
+const [site, club, events] = await Promise.all([
+  siteData(client),
+  load(client.GET('/api/v1/me/club')),
+  load(client.GET('/api/v1/me/events', { params: { query: { when: 'upcoming', per_page: 5 } } })),
+]);
+
+const error = site.error ?? club.error ?? events.error;
+const me = session.me;
+const c = club.data;
+
+const statusLabels: Record<string, string> = {
+  pending: 'In Prüfung',
+  active: 'Aktiv',
+  rejected: 'Abgelehnt',
+  suspended: 'Gesperrt',
+  deleted: 'Gelöscht',
+};
+---
+{error || !site.instance ? <ErrorView error={error ?? { status: 500, error: 'internal' }} /> : (
+  <Base title="Vereinsbereich" site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap">
+      <p class="kicker">Vereinsbereich</p>
+      <h1>{me.club?.name ?? 'Mein Verein'}</h1>
+      {c && (
+        <p class="lead">
+          Status: <strong class={`status status-${c.status}`}>
+            {statusLabels[c.status] ?? c.status}
+          </strong>
+          {c.status_reason && <span class="muted"> — {c.status_reason}</span>}
+        </p>
+      )}
+    </div></div>
+
+    <div class="wrap section">
+      {!c ? (
+        <div class="panel">
+          <p>Dein Konto hat noch keinen Verein. Bitte warte auf die Freischaltung durch das Team.</p>
+        </div>
+      ) : c.status === 'pending' ? (
+        <div class="panel">
+          <h2>Noch in Prüfung</h2>
+          <p>
+            Dein Verein ist registriert und die E-Mail-Adresse bestätigt. Ein Mensch
+            vom Team prüft jetzt die Angaben. Du bekommst eine E-Mail, sobald dein
+            Verein freigeschaltet ist.
+          </p>
+        </div>
+      ) : c.status === 'rejected' ? (
+        <div class="panel">
+          <h2>Registrierung abgelehnt</h2>
+          <p>Deine Registrierung wurde leider abgelehnt.{c.status_reason && ` Grund: ${c.status_reason}`}</p>
+          <p>Bei Fragen wende dich bitte an den Betreiber der Instanz.</p>
+        </div>
+      ) : c.status === 'suspended' ? (
+        <div class="panel">
+          <h2>Verein gesperrt</h2>
+          <p>Dein Verein ist vorübergehend gesperrt.{c.status_reason && ` Grund: ${c.status_reason}`}</p>
+        </div>
+      ) : (
+        <>
+          <nav class="quick-links" aria-label="Vereinsbereich">
+            <a class="panel quick-link" href="/verwaltung/profil">
+              <h2>Profil</h2>
+              <p>Name, Adresse, Beschreibung und Einstellungen des Vereins.</p>
+            </a>
+            <a class="panel quick-link" href="/verwaltung/termine">
+              <h2>Termine</h2>
+              <p>Termine anlegen, bearbeiten, absagen und löschen.</p>
+            </a>
+            <a class="panel quick-link" href="/verwaltung/mitteilungen">
+              <h2>Mitteilungen</h2>
+              <p>Kurze Nachrichten an deine Follower im Fediverse.</p>
+            </a>
+            <a class="panel quick-link" href="/verwaltung/passwort">
+              <h2>Passwort</h2>
+              <p>Passwort ändern und Sitzungen verwalten.</p>
+            </a>
+          </nav>
+
+          {events.data && events.data.items.length > 0 && (
+            <section class="next-events" aria-labelledby="next-events">
+              <h2 id="next-events">Nächste Termine</h2>
+              <ul class="list">
+                {events.data.items.map((e) => (
+                  <li class="panel event-row">
+                    <div>
+                      <strong>{e.name}</strong>
+                      <span class="muted"> — {e.start_local.slice(0, 10)}</span>
+                    </div>
+                    <a class="btn ghost" href={`/verwaltung/termine/${e.uuid}`}>Bearbeiten</a>
+                  </li>
+                ))}
+              </ul>
+              <p><a href="/verwaltung/termine">Alle Termine anzeigen</a></p>
+            </section>
+          )}
+
+          <section class="export" aria-labelledby="export">
+            <h2 id="export">Datenexport</h2>
+            <p>Alle deine Daten als JSON herunterladen (Konto, Profil, Termine, Mitteilungen).</p>
+            <p><a class="btn ghost" href="/api/v1/me/export" download>Daten exportieren</a></p>
+          </section>
+        </>
+      )}
+    </div>
+  </Base>
+)}
+<style>
+  .quick-links { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); margin-block-end: 2rem; }
+  .quick-link { text-decoration: none; color: inherit; display: grid; gap: 0.5rem; transition: translate 0.12s ease, box-shadow 0.12s ease; }
+  .quick-link:hover { translate: -1px -1px; box-shadow: 5px 5px 0 var(--shadow-ink); }
+  .quick-link h2 { font-size: 1.5rem; }
+  .quick-link p { margin: 0; color: var(--muted); font-size: 0.9375rem; }
+  .status { font-weight: 700; }
+  .status-active { color: var(--land); }
+  .status-pending { color: var(--rust); }
+  .status-rejected, .status-suspended { color: var(--stamp); }
+  .next-events { margin-block-start: 2rem; }
+  .event-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 1rem; }
+  .export { margin-block-start: 2rem; }
+</style>

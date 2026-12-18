@@ -1,15 +1,21 @@
 ---
-// Spec: §6 Layout, §5.14 footer, §7.2, §7.6, §7.9
+// Spec: §6 Layout, §5.14 footer, §7.2, §7.6, §7.9, §5.8 header login state
 import '../styles/global.css';
 import { config } from '../lib/env';
 import type { RegionTheme } from '../lib/region';
 import CategoryIcon from '../components/CategoryIcon.astro';
+import { resolveSession, type Me } from '../lib/auth';
 
 interface Props { title?: string; description?: string; site: string; theme?: RegionTheme }
 const { title, description, site, theme } = Astro.props;
 const { demo, sourceUrl } = config();
 const fullTitle = `${demo ? 'Demo · ' : ''}${title ? `${title} · ${site}` : site}`;
 const nav = [['/termine', 'Termine'], ['/vereine', 'Vereine']] as const;
+
+// Header login state (§5.8): only call the backend when a session cookie is
+// present, so anonymous page views cost no extra call.
+const session = await resolveSession(Astro);
+const me: Me | null = session.me;
 ---
 <!doctype html>
 <html lang="de">
@@ -35,6 +41,18 @@ const nav = [['/termine', 'Termine'], ['/vereine', 'Vereine']] as const;
           {nav.map(([href, label]) => (
             <a href={href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>{label}</a>
           ))}
+          {me?.club ? (
+            <>
+              <a href="/verwaltung" aria-current={Astro.url.pathname.startsWith('/verwaltung') ? 'page' : undefined}>
+                {me.club.name}
+              </a>
+              <form method="post" action="/abmelden" class="logout-form">
+                <button type="submit" class="logout-btn">Abmelden</button>
+              </form>
+            </>
+          ) : (
+            <a href="/anmelden" aria-current={Astro.url.pathname === '/anmelden' ? 'page' : undefined}>Anmelden</a>
+          )}
           <button type="button" id="theme" hidden></button>
         </nav>
       </div>
@@ -122,6 +140,9 @@ const nav = [['/termine', 'Termine'], ['/vereine', 'Vereine']] as const;
   header nav a { padding: 0.5rem 0.8rem; color: var(--ink); text-decoration: none; font: 800 1.1rem var(--display); text-transform: uppercase; letter-spacing: 0.06em; border-block-end: 3px solid transparent; }
   header nav a:hover { border-color: var(--rule); }
   header nav a[aria-current] { border-color: var(--rust); }
+  .logout-form { display: inline; margin: 0; }
+  .logout-btn { padding: 0.5rem 0.8rem; color: var(--muted); background: none; border: none; border-block-end: 3px solid transparent; font: 800 1.1rem var(--display); text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
+  .logout-btn:hover { border-color: var(--rule); color: var(--ink); }
   #theme { margin-inline-start: 0.5rem; min-block-size: 2.5rem; padding: 0.3rem 0.75rem; border: 2px solid var(--edge); background: var(--paper); color: var(--ink); font: 500 0.75rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
   #theme[hidden] { display: none; }
   footer { margin-block-start: 3rem; background: #1b1714; color: #e9e0d2; border-block-start: 6px solid var(--rust); }
