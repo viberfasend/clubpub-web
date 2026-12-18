@@ -1,0 +1,111 @@
+---
+// Spec: §5.13 Admin overview. Lists pending club registrations.
+// Requires an admin session; logged in without the admin role → 403.
+import Base from '../../layouts/Base.astro';
+import ErrorView from '../../components/ErrorView.astro';
+import Pagination from '../../components/Pagination.astro';
+import { api, load, siteData } from '../../lib/load';
+import { resolveSession } from '../../lib/auth';
+import { instantDay } from '../../lib/format';
+
+const session = await resolveSession(Astro);
+if (!session.me) {
+  const next = encodeURIComponent(Astro.url.pathname + Astro.url.search);
+  return Astro.redirect(`/anmelden?next=${next}`, 303);
+}
+
+const isAdmin = session.me.is_admin;
+const page = Math.max(1, Math.floor(Number(Astro.url.searchParams.get('page')) || 1));
+
+// No backend calls for non-admins: the 403 page needs no data.
+const client = api(Astro);
+const [site, clubs] = isAdmin
+  ? await Promise.all([
+      siteData(client),
+      load(client.GET('/api/v1/admin/clubs', { params: { query: { status: 'pending', page, per_page: 20 } } })),
+    ])
+  : [null, null];
+
+const error = site?.error ?? clubs?.error;
+---
+{!isAdmin ? (
+  <ErrorView error={{ status: 403, error: 'forbidden' }} />
+) : error || !site?.instance || !clubs?.data ? (
+  <ErrorView error={error ?? { status: 500, error: 'internal' }} site={site?.instance?.name} />
+) : (
+  <Base title="Anmeldungen prüfen" site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap">
+      <p class="kicker">Admin</p>
+      <h1>Anmeldungen</h1>
+      <p class="lead">Registrierte Vereine, die auf deine Prüfung warten.</p>
+    </div></div>
+
+    <div class="wrap section">
+      {clubs.data.items.length === 0 ? (
+        <div class="panel">
+          <p>Keine offenen Anmeldungen. Alle registrierten Vereine sind geprüft.</p>
+        </div>
+      ) : (
+        <>
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="Offene Vereinsanmeldungen">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Verein</th>
+                  <th scope="col">Kurzname</th>
+                  <th scope="col">Kategorie</th>
+                  <th scope="col">Ort</th>
+                  <th scope="col">Registriert</th>
+                  <th scope="col">E-Mail</th>
+                </tr>
+              </thead>
+              <tbody>
+                {clubs.data.items.map((c) => (
+                  <tr>
+                    <th scope="row"><a href={`/admin/vereine/${c.id}`}>{c.name}</a></th>
+                    <td data-label="Kurzname">{c.slug}</td>
+                    <td data-label="Kategorie">{site.labels[c.category] ?? c.category}</td>
+                    <td data-label="Ort">{c.address.locality ?? '–'}</td>
+                    <td data-label="Registriert"><time datetime={c.created_at}>{instantDay(c.created_at, site.zone)}</time></td>
+                    <td data-label="E-Mail">{c.email_verified_at ? 'bestätigt' : 'nicht bestätigt'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination page={clubs.data.page} perPage={clubs.data.per_page} total={clubs.data.total} query={{}} />
+        </>
+      )}
+    </div>
+  </Base>
+)}
+<style>
+  .table-wrapper {
+    overflow: auto; max-inline-size: 100%; container-type: inline-size;
+    background: var(--card); border: 2px solid var(--edge); box-shadow: var(--hard);
+  }
+  table { border-collapse: collapse; inline-size: 100%; }
+  th, td { padding: 0.75rem 1rem; text-align: start; vertical-align: top; border-block-end: 1px solid var(--rule); }
+  thead th {
+    font: 500 0.75rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--muted); border-block-end: 2px solid var(--edge); white-space: nowrap;
+  }
+  tbody th { font: 700 1.0625rem var(--body); }
+  tbody tr:last-child :is(th, td) { border-block-end: none; }
+  tbody tr:hover { background: var(--card-2); }
+  td { white-space: nowrap; }
+
+  /* Stacked cards on narrow containers: labels injected per cell. */
+  @container (width < 42rem) {
+    table, tbody, tr, th, td { display: block; }
+    thead { display: none; }
+    tbody tr { padding-block: 0.75rem; border-block-end: 2px solid var(--rule); }
+    tbody tr:last-child { border-block-end: none; }
+    th, td { border: none; padding: 0.15rem 1rem; white-space: normal; }
+    tbody th { font-size: 1.25rem; padding-block-end: 0.35rem; }
+    td::before {
+      content: attr(data-label) ': ';
+      font: 500 0.75rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+    }
+  }
+</style>

@@ -1,0 +1,273 @@
+---
+// Spec: §5.13 Club detail with approve/reject. Admin session required.
+// GET: full club details. POST _action=approve: approve, 303 to /admin.
+// POST _action=reject: reject with `reason`, 303 to /admin.
+// Confirm steps are plain links (?confirm=approve / ?confirm=reject), no JS.
+import Base from '../../../layouts/Base.astro';
+import ErrorView from '../../../components/ErrorView.astro';
+import { api, load, siteData } from '../../../lib/load';
+import { backendFor, toApiError, unavailableError, type ApiError } from '../../../lib/api';
+import { resolveSession } from '../../../lib/auth';
+import { errorMessage, fieldMessage, fieldMessages } from '../../../lib/i18n/errors';
+import { instantDay } from '../../../lib/format';
+import type { RejectInput } from '../../../lib/api/extra';
+
+const session = await resolveSession(Astro);
+if (!session.me) {
+  const next = encodeURIComponent(Astro.url.pathname + Astro.url.search);
+  return Astro.redirect(`/anmelden?next=${next}`, 303);
+}
+
+const isAdmin = session.me.is_admin;
+const id = Astro.params.id!;
+
+// No backend calls for non-admins: the 403 page needs no data.
+const client = api(Astro);
+const [site, club] = isAdmin
+  ? await Promise.all([
+      siteData(client),
+      load(client.GET('/api/v1/admin/clubs/{id}', { params: { path: { id } } })),
+    ])
+  : [null, null];
+
+const loadError = site?.error ?? club?.error;
+const c = club?.data;
+
+let error: ApiError | undefined;
+let reason = '';
+let reasonError: string | undefined;
+
+const confirmApprove = Astro.url.searchParams.get('confirm') === 'approve';
+const confirmReject = Astro.url.searchParams.get('confirm') === 'reject';
+
+if (Astro.request.method === 'POST' && isAdmin && c) {
+  const form = await Astro.request.formData();
+  const action = String(form.get('_action') ?? '');
+  const backend = backendFor(Astro);
+
+  if (action === 'approve') {
+    try {
+      const { error: apiErr, response } = await backend.api.POST('/api/v1/admin/clubs/{id}/approve', {
+        params: { path: { id } },
+      });
+      if (response.ok) {
+        return Astro.redirect('/admin', 303);
+      }
+      error = toApiError(response, apiErr);
+      Astro.response.status = error.status;
+    } catch (err) {
+      error = unavailableError(err);
+      Astro.response.status = 503;
+    }
+  } else if (action === 'reject') {
+    reason = String(form.get('reason') ?? '').trim();
+    if (!reason) {
+      reasonError = fieldMessage('required');
+    } else {
+      try {
+        const body: RejectInput = { reason };
+        const { error: apiErr, response } = await backend.api.POST('/api/v1/admin/clubs/{id}/reject', {
+          params: { path: { id } },
+          body,
+        });
+        if (response.ok) {
+          return Astro.redirect('/admin', 303);
+        }
+        error = toApiError(response, apiErr);
+        Astro.response.status = error.status;
+      } catch (err) {
+        error = unavailableError(err);
+        Astro.response.status = 503;
+      }
+    }
+  }
+}
+
+const fields = error ? fieldMessages(error) : {};
+if (fields.reason) reasonError = fields.reason;
+
+const statusLabels: Record<string, string> = {
+  pending: 'In Prüfung',
+  active: 'Aktiv',
+  rejected: 'Abgelehnt',
+  suspended: 'Gesperrt',
+  deleted: 'Gelöscht',
+};
+
+const flagLabels: Record<string, string> = {
+  postal_code_outside_region: 'Die PLZ passt nicht zum PLZ-Muster dieser Instanz.',
+  location_outside_region: 'Die Koordinaten liegen außerhalb der Region dieser Instanz.',
+};
+
+const legalFormLabels: Record<string, string> = {
+  registered: 'Eingetragener Verein (e.V.)',
+  unregistered: 'Nicht eingetragener Verein',
+};
+---
+{!isAdmin ? (
+  <ErrorView error={{ status: 403, error: 'forbidden' }} />
+) : loadError || !site?.instance || !c ? (
+  <ErrorView error={loadError ?? { status: 500, error: 'internal' }} site={site?.instance?.name} />
+) : (
+  <Base title={`Anmeldung: ${c.name}`} site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap">
+      <p class="kicker"><a href="/admin">Anmeldungen</a></p>
+      <h1>{c.name}</h1>
+      <p class="lead">
+        Status: <strong>{statusLabels[c.status] ?? c.status}</strong>
+        {c.status_reason && <span class="muted"> — {c.status_reason}</span>}
+      </p>
+    </div></div>
+
+    <div class="wrap section">
+      {error && (
+        <div class="error-summary" role="alert">
+          <p class="error">{errorMessage(error)}</p>
+        </div>
+      )}
+
+      {c.flags.length > 0 && (
+        <div class="panel flags" role="alert">
+          <h2>Hinweise</h2>
+          <ul>
+            {c.flags.map((f) => <li>{flagLabels[f] ?? f}</li>)}
+          </ul>
+        </div>
+      )}
+
+      <div class="details">
+        <section class="panel" aria-labelledby="club-data">
+          <h2 id="club-data">Verein</h2>
+          <dl>
+            <dt>Kurzname</dt><dd>{c.slug}</dd>
+            <dt>Handle</dt><dd>{c.handle}</dd>
+            <dt>Kategorie</dt><dd>{site.labels[c.category] ?? c.category}</dd>
+            <dt>Beschreibung</dt><dd>{c.summary || '–'}</dd>
+            <dt>Website</dt><dd>{c.website ? <a href={c.website} rel="nofollow noopener">{c.website}</a> : '–'}</dd>
+            <dt>Auffindbar</dt><dd>{c.discoverable ? 'ja' : 'nein'}</dd>
+            <dt>Follower</dt><dd>{c.follower_count}</dd>
+            <dt>Kommende Termine</dt><dd>{c.upcoming_event_count}</dd>
+            <dt>Registriert</dt><dd><time datetime={c.created_at}>{instantDay(c.created_at, site.zone)}</time></dd>
+            <dt>Freigeschaltet</dt><dd>{c.approved_at ? instantDay(c.approved_at, site.zone) : '–'}</dd>
+            <dt>ActivityPub-ID</dt><dd><code>{c.ap_id}</code></dd>
+          </dl>
+        </section>
+
+        <section class="panel" aria-labelledby="address-data">
+          <h2 id="address-data">Adresse</h2>
+          <dl>
+            <dt>Straße</dt><dd>{c.address.street ?? '–'}</dd>
+            <dt>PLZ</dt><dd>{c.address.postal_code ?? '–'}</dd>
+            <dt>Ort</dt><dd>{c.address.locality ?? '–'}</dd>
+            <dt>Koordinaten</dt>
+            <dd>{c.location ? `${c.location.lat}, ${c.location.lon}` : '–'}</dd>
+          </dl>
+        </section>
+
+        <section class="panel" aria-labelledby="register-data">
+          <h2 id="register-data">Register</h2>
+          <dl>
+            <dt>Rechtsform</dt><dd>{c.legal_form ? legalFormLabels[c.legal_form] ?? c.legal_form : '–'}</dd>
+            <dt>Registernummer</dt><dd>{c.register_nr ?? '–'}</dd>
+            <dt>Registergericht</dt><dd>{c.register_court ?? '–'}</dd>
+          </dl>
+        </section>
+
+        <section class="panel" aria-labelledby="account-data">
+          <h2 id="account-data">Konto</h2>
+          <dl>
+            <dt>E-Mail</dt><dd>{c.email ?? '–'}</dd>
+            <dt>E-Mail bestätigt</dt>
+            <dd>{c.email_verified_at ? `ja, am ${instantDay(c.email_verified_at, site.zone)}` : 'nein'}</dd>
+            <dt>Erklärung Version</dt><dd><code>{c.declaration_version || '–'}</code></dd>
+            <dt>Nutzungsregeln Version</dt><dd><code>{c.terms_version || '–'}</code></dd>
+            <dt>Erklärt am</dt><dd>{c.declared_at ? instantDay(c.declared_at, site.zone) : '–'}</dd>
+          </dl>
+          {c.declaration && (
+            <details class="declaration">
+              <summary>Selbstauskunft im Wortlaut</summary>
+              <p class="prose">{c.declaration}</p>
+            </details>
+          )}
+        </section>
+      </div>
+
+      {c.status === 'pending' ? (
+        confirmApprove ? (
+          <div class="panel confirm-box">
+            <h2>Verein freischalten?</h2>
+            <p>„{c.name}“ wird freigeschaltet und kann sofort Termine und Mitteilungen veröffentlichen. Die Anbieter erhalten eine E-Mail.</p>
+            <form method="post" action={`/admin/vereine/${id}?confirm=approve`} class="confirm-actions">
+              <input type="hidden" name="_action" value="approve" />
+              <button class="btn" type="submit">Verein freischalten</button>
+              <a class="btn ghost" href={`/admin/vereine/${id}`}>Abbrechen</a>
+            </form>
+          </div>
+        ) : confirmReject ? (
+          <div class="panel confirm-box reject">
+            <h2>Registrierung ablehnen?</h2>
+            <p>„{c.name}“ wird abgelehnt und die Daten gelöscht. Die Anbieter erhalten eine E-Mail mit dem Grund. Bitte gib einen nachvollziehbaren Grund an.</p>
+            <form method="post" action={`/admin/vereine/${id}?confirm=reject`} class="reject-form">
+              <input type="hidden" name="_action" value="reject" />
+              <label class="field">Grund
+                <textarea name="reason" rows="4" required maxlength="1000"
+                  aria-invalid={reasonError ? 'true' : undefined}
+                  aria-describedby={reasonError ? 'reason-error' : undefined}
+                >{reason}</textarea>
+                {reasonError && <span class="field-error" id="reason-error">{reasonError}</span>}
+              </label>
+              <div class="confirm-actions">
+                <button class="btn danger" type="submit">Registrierung ablehnen</button>
+                <a class="btn ghost" href={`/admin/vereine/${id}`}>Abbrechen</a>
+              </div>
+            </form>
+          </div>
+        ) : (
+          <div class="panel actions">
+            <h2>Prüfen</h2>
+            <p>Bitte prüfe die Angaben oben. Freischalten und Ablehnen sind nur möglich, solange der Verein in Prüfung ist.</p>
+            <div class="confirm-actions">
+              <a class="btn" href={`/admin/vereine/${id}?confirm=approve`}>Verein freischalten</a>
+              <a class="btn danger" href={`/admin/vereine/${id}?confirm=reject`}>Registrierung ablehnen</a>
+            </div>
+          </div>
+        )
+      ) : (
+        <div class="panel">
+          <p>Dieser Verein ist nicht mehr in Prüfung (Status: {statusLabels[c.status] ?? c.status}). Freischalten und Ablehnen sind nur im Status „In Prüfung“ möglich.</p>
+          <p><a class="btn ghost" href="/admin">Zurück zur Übersicht</a></p>
+        </div>
+      )}
+    </div>
+  </Base>
+)}
+<style>
+  .details { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); margin-block-end: 2rem; }
+  .details h2 { font-size: 1.5rem; margin-block-end: 1rem; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1.25rem; margin: 0; }
+  dt { font: 500 0.75rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  .declaration { margin-block-start: 1rem; }
+  .declaration summary { cursor: pointer; font: 500 0.8125rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .declaration p { margin-block-start: 0.75rem; font-size: 0.9375rem; }
+  .flags { margin-block-end: 1.5rem; border-color: var(--stamp); }
+  .flags h2 { font-size: 1.5rem; color: var(--stamp); margin-block-end: 0.5rem; }
+  .flags ul { margin: 0; padding-inline-start: 1.25rem; }
+  .error-summary { display: grid; gap: 0.5rem; margin-block-end: 1rem; }
+  .actions h2, .confirm-box h2 { font-size: 1.5rem; margin-block-end: 0.75rem; }
+  .confirm-box { max-inline-size: 36rem; display: grid; gap: 1rem; }
+  .confirm-box.reject h2 { color: var(--stamp); }
+  .confirm-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+  .reject-form { display: grid; gap: 1rem; }
+  .btn.danger { background: var(--stamp); color: var(--on-rust); }
+  .field-error { font: 600 0.875rem var(--body); text-transform: none; letter-spacing: 0; color: var(--stamp); }
+  textarea {
+    min-block-size: 6rem; inline-size: 100%; padding: 0.45rem 0.75rem;
+    font: 400 1rem var(--body); color: var(--ink); background: var(--card);
+    border: 2px solid var(--edge); border-radius: 0; resize: vertical;
+  }
+  @media (max-width: 30rem) {
+    dl { grid-template-columns: 1fr; gap: 0.15rem; }
+    dd { margin-block-end: 0.5rem; }
+  }
+</style>
