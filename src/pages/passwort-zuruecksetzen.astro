@@ -1,0 +1,115 @@
+---
+// Spec: §5.9 Reset password. GET: form with the token from ?token= (hidden
+// field). POST: forward to POST /api/v1/auth/password/reset. Success: 303 to
+// /anmelden with a success indicator. Password values are never re-rendered.
+import Base from '../layouts/Base.astro';
+import ErrorView from '../components/ErrorView.astro';
+import { api, siteData } from '../lib/load';
+import { backendFor, toApiError, unavailableError, type ApiError } from '../lib/api';
+import { errorMessage, fieldMessages } from '../lib/i18n/errors';
+
+const client = api(Astro);
+const site = await siteData(client);
+
+let token = Astro.url.searchParams.get('token') ?? '';
+let error: ApiError | undefined;
+let mismatch = false;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  token = String(form.get('token') ?? '');
+  const password = String(form.get('password') ?? '');
+  const repeat = String(form.get('repeat') ?? '');
+
+  if (!token) {
+    error = { status: 422, error: 'invalid_token', message: '', fields: {} };
+    Astro.response.status = 422;
+  } else if (password !== repeat) {
+    // Client-side check, same as /verwaltung/passwort (spec §5.11).
+    mismatch = true;
+    Astro.response.status = 422;
+  } else {
+    const backend = backendFor(Astro);
+    try {
+      const { error: apiErr, response } = await backend.api.POST('/api/v1/auth/password/reset', {
+        body: { token, password },
+      });
+      if (response.ok) {
+        return Astro.redirect('/anmelden?reset=success', 303);
+      }
+      error = toApiError(response, apiErr);
+      Astro.response.status = error.status;
+    } catch (e) {
+      error = unavailableError(e);
+      Astro.response.status = 503;
+    }
+  }
+}
+
+const fields = error ? fieldMessages(error) : {};
+if (mismatch) fields.repeat = 'Die Passwörter stimmen nicht überein.';
+
+// A dead token cannot be retried: show the error instead of the form.
+const tokenError =
+  error && (error.error === 'invalid_token' || error.error === 'token_expired') ? error : undefined;
+
+const invalid = (name: string) => (fields[name] ? 'true' : undefined);
+const describedBy = (name: string, hint?: string) => {
+  const ids = [hint ? `${name}-hint` : '', fields[name] ? `${name}-error` : ''].filter(Boolean);
+  return ids.length ? ids.join(' ') : undefined;
+};
+---
+{site.error || !site.instance ? <ErrorView error={site.error ?? { status: 500, error: 'internal' }} /> : (
+  <Base title="Passwort zurücksetzen" site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap">
+      <p class="kicker">Vereinsbereich</p>
+      <h1>Passwort zurücksetzen</h1>
+    </div></div>
+    <div class="wrap section">
+      {tokenError ? (
+        <div class="panel reset">
+          <p class="error" role="alert">{errorMessage(tokenError)}</p>
+          <p>
+            <a class="btn" href="/passwort-vergessen">Neuen Link anfordern</a>
+          </p>
+        </div>
+      ) : token ? (
+        <form method="post" action="/passwort-zuruecksetzen" class="panel reset" novalidate>
+          {error && <p class="error" role="alert">{errorMessage(error)}</p>}
+          <input type="hidden" name="token" value={token} />
+          <label class="field" id="f-password">Neues Passwort
+            <input type="password" name="password" required minlength="15" maxlength="128"
+              autocomplete="new-password"
+              aria-invalid={invalid('password')}
+              aria-describedby={describedBy('password', 'password-hint')} />
+            <span class="hint" id="password-hint">Mindestens 15 Zeichen.</span>
+            {fields.password && <span class="field-error" id="password-error">{fields.password}</span>}
+          </label>
+          <label class="field" id="f-repeat">Neues Passwort wiederholen
+            <input type="password" name="repeat" required minlength="15" maxlength="128"
+              autocomplete="new-password"
+              aria-invalid={invalid('repeat')}
+              aria-describedby={describedBy('repeat')} />
+            {fields.repeat && <span class="field-error" id="repeat-error">{fields.repeat}</span>}
+          </label>
+          <button class="btn" type="submit">Passwort speichern</button>
+        </form>
+      ) : (
+        <div class="panel reset">
+          <p class="error" role="alert">
+            Der Link ist unvollständig. Bitte öffne den Link aus der E-Mail noch einmal.
+          </p>
+          <p>
+            <a class="btn" href="/passwort-vergessen">Neuen Link anfordern</a>
+          </p>
+        </div>
+      )}
+    </div>
+  </Base>
+)}
+<style>
+  .reset { display: grid; gap: 1rem; max-inline-size: 34rem; }
+  .reset p { margin: 0; }
+  .hint { font: 400 0.8125rem var(--body); text-transform: none; letter-spacing: 0; color: var(--muted); }
+  .field-error { font: 600 0.875rem var(--body); text-transform: none; letter-spacing: 0; color: var(--stamp); }
+</style>

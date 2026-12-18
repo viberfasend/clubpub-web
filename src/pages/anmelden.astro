@@ -14,6 +14,9 @@ const site = await siteData(client);
 const session = await resolveSession(Astro);
 if (session.me) return Astro.redirect(loginRedirect(Astro.url), 303);
 
+// Success indicator after a password reset (§5.9).
+const resetSuccess = Astro.url.searchParams.get('reset') === 'success';
+
 let error: ApiError | undefined;
 let email = '';
 
@@ -51,6 +54,11 @@ if (Astro.request.method === 'POST') {
     </div></div>
     <div class="wrap section">
       <form method="post" action="/anmelden" class="panel login" novalidate>
+        {resetSuccess && (
+          <p class="success" role="status">
+            Dein Passwort wurde geändert. Du kannst dich jetzt anmelden.
+          </p>
+        )}
         {error && <p class="error" role="alert">{errorMessage(error)}</p>}
         <input type="hidden" name="next" value={Astro.url.searchParams.get('next') ?? ''} />
         <label class="field">E-Mail-Adresse
@@ -62,6 +70,9 @@ if (Astro.request.method === 'POST') {
         </label>
         <button class="btn" type="submit">Anmelden</button>
         <p class="muted">
+          <a href="/passwort-vergessen">Passwort vergessen?</a>
+        </p>
+        <p class="muted">
           Noch kein Konto? <a href="/registrieren">Verein registrieren</a>
         </p>
       </form>
@@ -71,4 +82,5 @@ if (Astro.request.method === 'POST') {
 <style>
   .login { display: grid; gap: 1rem; max-inline-size: 34rem; }
   .login p { margin: 0; }
+  .success { margin: 0; padding: 0.75rem 1rem; color: var(--land); background: var(--card); border: 2px solid var(--land); font-weight: 600; }
 </style>

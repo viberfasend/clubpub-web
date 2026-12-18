@@ -1,0 +1,80 @@
+---
+// Spec: §5.9 Forgot password. GET: form. POST: forward to
+// POST /api/v1/auth/password/forgot. The backend always answers the same
+// (204), so the confirmation never reveals whether the address exists.
+import Base from '../layouts/Base.astro';
+import ErrorView from '../components/ErrorView.astro';
+import { api, siteData } from '../lib/load';
+import { backendFor, toApiError, unavailableError, type ApiError } from '../lib/api';
+import { errorMessage } from '../lib/i18n/errors';
+
+const client = api(Astro);
+const site = await siteData(client);
+
+let error: ApiError | undefined;
+let email = '';
+let sent = false;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  email = String(form.get('email') ?? '').trim();
+
+  const backend = backendFor(Astro);
+  try {
+    const { error: apiErr, response } = await backend.api.POST('/api/v1/auth/password/forgot', {
+      body: { email },
+    });
+    if (response.ok) {
+      // Same confirmation for every address (spec §5.9).
+      sent = true;
+    } else {
+      error = toApiError(response, apiErr);
+      Astro.response.status = error.status;
+    }
+  } catch (e) {
+    error = unavailableError(e);
+    Astro.response.status = 503;
+  }
+}
+---
+{site.error || !site.instance ? <ErrorView error={site.error ?? { status: 500, error: 'internal' }} /> : (
+  <Base title="Passwort vergessen" site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap">
+      <p class="kicker">Vereinsbereich</p>
+      <h1>Passwort vergessen</h1>
+    </div></div>
+    <div class="wrap section">
+      {sent ? (
+        <div class="panel forgot">
+          <p class="success" role="status">
+            Wenn es ein Konto für diese E-Mail-Adresse gibt, haben wir eine
+            E-Mail mit einem Link zum Zurücksetzen des Passworts geschickt.
+            Bitte schaue in dein Postfach.
+          </p>
+          <p class="muted"><a href="/anmelden">Zur Anmeldung</a></p>
+        </div>
+      ) : (
+        <form method="post" action="/passwort-vergessen" class="panel forgot" novalidate>
+          {error && <p class="error" role="alert">{errorMessage(error)}</p>}
+          <p>
+            Gib die E-Mail-Adresse deines Vereinskontos ein. Wir schicken dir
+            einen Link, mit dem du ein neues Passwort setzen kannst.
+          </p>
+          <label class="field">E-Mail-Adresse
+            <input type="email" name="email" value={email} required autocomplete="username"
+              autocapitalize="none" spellcheck="false" autofocus />
+          </label>
+          <button class="btn" type="submit">Link zum Zurücksetzen schicken</button>
+          <p class="muted">
+            Wieder eingefallen? <a href="/anmelden">Zur Anmeldung</a>
+          </p>
+        </form>
+      )}
+    </div>
+  </Base>
+)}
+<style>
+  .forgot { display: grid; gap: 1rem; max-inline-size: 34rem; }
+  .forgot p { margin: 0; }
+  .success { margin: 0; padding: 0.75rem 1rem; color: var(--land); background: var(--card); border: 2px solid var(--land); font-weight: 600; }
+</style>

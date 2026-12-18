@@ -114,6 +114,46 @@ export interface ExtraPaths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/auth/password/forgot': {
+    parameters: { query?: never; header?: never; path?: never; cookie?: never };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: { query?: never; header?: never; path?: never; cookie?: never };
+      requestBody: { content: { 'application/json': PasswordForgotInput } };
+      responses: {
+        // Always 204, also for unknown addresses (no account enumeration).
+        204: { headers: { [name: string]: unknown }; content?: never };
+        400: Json<ErrorBody>;
+        429: Json<ErrorBody>;
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/auth/password/reset': {
+    parameters: { query?: never; header?: never; path?: never; cookie?: never };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: { query?: never; header?: never; path?: never; cookie?: never };
+      requestBody: { content: { 'application/json': PasswordResetInput } };
+      responses: {
+        204: { headers: { [name: string]: unknown }; content?: never };
+        400: Json<ErrorBody>;
+        422: Json<ErrorBody>;
+        429: Json<ErrorBody>;
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 
 /** `RegisterAddressInput` (backend §5.10.5): all three fields required. */
@@ -156,6 +196,18 @@ export interface RegisterOutput {
 /** `VerifyEmailInput` (backend §5.10.5): `{token}`. */
 export interface VerifyEmailInput {
   token: string;
+}
+
+/** `PasswordForgotInput` (backend §5.9): `{email}`. The backend always
+ *  answers 204, also for unknown addresses (no account enumeration). */
+export interface PasswordForgotInput {
+  email: string;
+}
+
+/** `PasswordResetInput` (backend §5.9): `{token, password}`. */
+export interface PasswordResetInput {
+  token: string;
+  password: string;
 }
 
 /** `EventInput` (backend §5.10.5); `PATCH` takes the same fields, all optional. */
