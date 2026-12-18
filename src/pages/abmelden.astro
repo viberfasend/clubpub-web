@@ -5,12 +5,14 @@ import { backendFor } from '../lib/api';
 if (Astro.request.method !== 'POST') return Astro.redirect('/', 303);
 
 const backend = backendFor(Astro);
+// Astro.redirect() creates a new Response, so cookies must be set directly
+// on the redirect response's headers, not on Astro.response (§2.1).
+const headers = new Headers({ location: '/' });
 try {
   await backend.api.POST('/api/v1/auth/logout', {});
-  // Relay the cookie clearing header to the browser (§2.1).
-  backend.relayCookies(Astro.response.headers);
+  backend.relayCookies(headers);
 } catch {
   // Backend unreachable — still redirect; the cookie expires server-side.
 }
-return Astro.redirect('/', 303);
+return new Response(null, { status: 303, headers });
 ---

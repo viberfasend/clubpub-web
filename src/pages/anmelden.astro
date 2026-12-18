@@ -29,8 +29,11 @@ if (Astro.request.method === 'POST') {
     });
     if (response.ok && data) {
       // Relay the __Host-session cookie to the browser (§2.1).
-      backend.relayCookies(Astro.response.headers);
-      return Astro.redirect(loginRedirect(Astro.url), 303);
+      // Astro.redirect() creates a new Response, so cookies must be set
+      // directly on the redirect response's headers, not on Astro.response.
+      const headers = new Headers({ location: loginRedirect(Astro.url) });
+      backend.relayCookies(headers);
+      return new Response(null, { status: 303, headers });
     }
     error = toApiError(response, apiErr);
     Astro.response.status = error.status;
