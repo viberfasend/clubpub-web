@@ -10,7 +10,7 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 |---|---|---|---|
 | S0 | Repository setup, docs, Node adapter, config, API client, error map, CI | §2, §3, §7.4 | UI-AC01–UI-AC03 |
 | S1 | Layout, design tokens, fonts, public read pages, legal pages, error pages, CSP, e2e harness | §4, §5.1–§5.6, §5.12, §5.14, §6, §7 | UI-AC04–UI-AC13, UI-AC24 (anon), UI-AC25 |
-| S2 | Map island: MapLibre, PMTiles, self-hosted basemap, `/map.geojson` | §5.15 | UI-AC10 (map), UI-AC14 |
+| S2 | Map island: MapLibre, `/map.geojson`, clusters, popups, map picker (PMTiles basemap deferred to S7) | §5.15 | UI-AC10 (map), UI-AC14 |
 | S3 | Fediverse panel, remote follow, subscribe buttons | §5.4–§5.7, §6.4 | UI-AC15–UI-AC17 |
 | S4 | Login, logout, club area (profile, events, announcements, password) — built | §5.8, §5.9 (pilot), §5.11 | UI-AC18–UI-AC23, UI-AC24 |
 | S5 | Registration, verification (built, backend PR #64), password reset | §5.9, §5.10 | UI-AC26 |
@@ -100,9 +100,22 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 - [ ] Suspend/unsuspend clubs: needs backend API (backend §5.10.3)
 - [ ] `/admin/meldungen` report management: needs backend API (backend §5.10.3)
 
+## S2 Map island
+
+- [x] `MapIsland` component: container, no-JS fallback note, data attributes – §5.15
+- [x] `src/lib/map/maplibre.ts`: MapLibre init, minimal same-origin style (no external tiles/glyphs/sprites – UI-AC10), GeoJSON fetch from `/map.geojson`, clusters, popups linking to UI pages, keyboard enabled – §5.15
+- [x] Map on start page `/` above the event list – §5.1, §5.15
+- [x] Map on event list `/termine`, respects the active filter query – §5.2, §5.15
+- [x] `MapPicker` component + `initMapPicker`: click/drag marker sets `location.lat`/`location.lon` inputs, two-way sync – §5.15 (UI-AC22)
+- [x] Map picker on `/verwaltung/profil` inside the coordinates `<details>` – §5.11, §5.15
+- [x] Map design tokens `--map-*` in `global.css` – §7.9
+- [x] UI-AC14 e2e tests (JS + no-JS): `e2e/map.spec.ts` – §8
+- [ ] Self-hosted PMTiles basemap with glyphs and sprites (UQ-02): decide source, produce Saarland extract, add as static assets – §5.15, S7
+- [ ] Image size: maplibre-gl + pmtiles are client-only; trim from the runtime image – §10
+
 ## Later slices
 
-Detailed when the slice starts (S2, S7).
+Detailed when the slice starts (S7).
 
 - [x] Origin check that works behind a TLS-terminating proxy – §2.2 (UI-AC30)
 - [x] Dockerfile, image workflow (GHCR, SHA tags), `/ui-health`, `docs/deploy.md` – §10 (UI-AC31)

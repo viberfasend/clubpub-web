@@ -28,6 +28,15 @@
   --stamp: light-dark(#b0281a, #ff6b57);
   --code-bg: #15120f;
 
+  /* Map island (spec §5.15) */
+  --map-bg: light-dark(#e3d8c4, #201b17);
+  --map-cluster: light-dark(#a33c16, #ff7d4a);
+  --map-cluster-stroke: light-dark(#fbf7ef, #1c1815);
+  --map-cluster-text: light-dark(#fff8f0, #1a0b04);
+  --map-club: light-dark(#a33c16, #ff7d4a);
+  --map-event: light-dark(#1b4a77, #93c4f0);
+  --map-point-stroke: light-dark(#fbf7ef, #1c1815);
+
   --display: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
   --body: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, monospace;

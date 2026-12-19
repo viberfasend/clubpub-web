@@ -2,6 +2,7 @@
 // Spec: §5.11 Club profile. GET: form with current values. POST: PATCH.
 import Base from '../../layouts/Base.astro';
 import ErrorView from '../../components/ErrorView.astro';
+import MapPicker from '../../components/MapPicker.astro';
 import { api, load, siteData } from '../../lib/load';
 import { backendFor, toApiError, unavailableError, type ApiError } from '../../lib/api';
 import { resolveSession } from '../../lib/auth';
@@ -194,6 +195,7 @@ const describedBy = (name: string, hint?: string) => {
 
         <details class="location-optional" open={!!v('location.lat')}>
           <summary>Koordinaten (optional)</summary>
+          <MapPicker lat={v('location.lat')} lon={v('location.lon')} />
           <div class="field-row">
             <label class="field">Breitengrad
               <input name="location.lat" value={v('location.lat')} inputmode="decimal" autocomplete="off"

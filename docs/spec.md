@@ -33,6 +33,7 @@ backend spec wins and this document is fixed.
 | 2026-12-18 | S5 hardening: declaration/terms text in the registration form now rendered through markdown-it `html: false` (was raw `set:html` — XSS vector). `REGISTRATION_ENABLED` env var added as UI-level kill switch: `false` returns 404 for all `/registrieren` routes in middleware before any page code or backend call. |
 | 2026-12-18 | S4: Login (`/anmelden`), logout (`POST /abmelden`), and club area (`/verwaltung` — overview, profile, events, announcements, password) built. Header shows login state based on session cookie. UI-AC18–UI-AC23. |
 | 2026-12-19 | S6: Admin club list (`/admin/vereine`) with status filter tabs added. Spec §5.13 detailed. E2e tests for S4, S5, S6 added (`e2e/club-area.spec.ts`, `e2e/registration.spec.ts`, `e2e/admin.spec.ts`). |
+| 2026-12-19 | S2: Map island (MapLibre GL) built — `MapIsland` on `/` and `/termine` (filter-aware), `MapPicker` on `/verwaltung/profil`. Clusters, popups, keyboard operable, no-JS fallback. Minimal same-origin basemap (PMTiles deferred to S7, UQ-02). Spec §5.15 detailed. UI-AC14. |
 
 ### 0.3 Open questions
 
@@ -433,10 +434,29 @@ non-admins get a 403 page.
 
 ### 5.15 Map
 
-`TODO` (S2): MapLibre island; self-hosted PMTiles, style, glyphs, sprites;
-points from `/map.geojson` with the current filter; clusters; popups link to
-the club/event pages; keyboard operable; the list next to it stays the
-primary content. Map picker for the club area.
+Built in S2 as a MapLibre GL island (`src/components/MapIsland.astro`, client
+script `src/lib/map/maplibre.ts`). The map is an enhancement: without JS a
+note points to the list as the full content (backend §5.10.4, spec §7.1).
+
+- **Data:** the client fetches `/map.geojson` (proxied to the backend, same
+  origin) with the current filter query string. The response is a GeoJSON
+  `FeatureCollection` of points; each feature's properties carry `name`,
+  `url` (API `url` field), `type` (`club`/`event`), `category` and `date`.
+- **Basemap:** a minimal same-origin style (background colour only, no
+  external tiles, glyphs or sprites — UI-AC10). A self-hosted PMTiles
+  basemap with glyphs and sprites can be added as static assets in a
+  deployment (S7, UQ-02).
+- **Clusters:** points cluster below zoom 14; clicking a cluster zooms in.
+  Cluster circles are sized by point count.
+- **Popups:** clicking a point opens a popup with the name and a link to the
+  UI page (`new URL(url).pathname`, spec §2.3).
+- **Keyboard:** MapLibre's keyboard handler is enabled; the map container is
+  a `role="region"` with an accessible label (spec §7.2).
+- **Pages:** start page `/` (above the event list), event list `/termine`
+  (respects the active filter), club profile `/verwaltung/profil` (map
+  picker: click or drag the marker to set `location.lat`/`location.lon`; the
+  numeric inputs remain usable without JS, UI-AC22).
+- **Colours:** design tokens `--map-*` in `src/styles/global.css` (spec §7.9).
 
 ## 6. Components
 
