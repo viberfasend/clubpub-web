@@ -1,0 +1,169 @@
+---
+// Spec: §5.13 Admin club list. Filterable by status (pending, active, suspended, rejected, deleted).
+// Requires an admin session; logged in without the admin role → 403.
+import Base from '../../../layouts/Base.astro';
+import ErrorView from '../../../components/ErrorView.astro';
+import Pagination from '../../../components/Pagination.astro';
+import { api, load, siteData } from '../../../lib/load';
+import { resolveSession } from '../../../lib/auth';
+import { instantDay } from '../../../lib/format';
+
+const session = await resolveSession(Astro);
+if (!session.me) {
+  const next = encodeURIComponent(Astro.url.pathname + Astro.url.search);
+  return Astro.redirect(`/anmelden?next=${next}`, 303);
+}
+
+const isAdmin = session.me.is_admin;
+const page = Math.max(1, Math.floor(Number(Astro.url.searchParams.get('page')) || 1));
+
+const statusParam = Astro.url.searchParams.get('status') ?? '';
+const validStatuses = ['pending', 'active', 'suspended', 'rejected', 'deleted'] as const;
+type Status = (typeof validStatuses)[number];
+const status: Status | undefined = validStatuses.includes(statusParam as Status)
+  ? (statusParam as Status)
+  : undefined;
+
+// No backend calls for non-admins: the 403 page needs no data.
+const client = api(Astro);
+const [site, clubs] = isAdmin
+  ? await Promise.all([
+      siteData(client),
+      load(client.GET('/api/v1/admin/clubs', {
+        params: { query: { status, page, per_page: 20 } },
+      })),
+    ])
+  : [null, null];
+
+const error = site?.error ?? clubs?.error;
+
+const statusLabels: Record<string, string> = {
+  pending: 'In Prüfung',
+  active: 'Aktiv',
+  rejected: 'Abgelehnt',
+  suspended: 'Gesperrt',
+  deleted: 'Gelöscht',
+};
+
+const filterTabs = [
+  { key: '', label: 'Alle' },
+  { key: 'pending', label: 'In Prüfung' },
+  { key: 'active', label: 'Aktiv' },
+  { key: 'suspended', label: 'Gesperrt' },
+  { key: 'rejected', label: 'Abgelehnt' },
+  { key: 'deleted', label: 'Gelöscht' },
+];
+---
+{!isAdmin ? (
+  <ErrorView error={{ status: 403, error: 'forbidden' }} />
+) : error || !site?.instance || !clubs?.data ? (
+  <ErrorView error={error ?? { status: 500, error: 'internal' }} site={site?.instance?.name} />
+) : (
+  <Base title="Vereine verwalten" site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap">
+      <p class="kicker"><a href="/admin">Admin</a></p>
+      <h1>Vereine</h1>
+      <p class="lead">Alle registrierten Vereine dieser Instanz.</p>
+    </div></div>
+
+    <div class="wrap section">
+      <nav class="filter-tabs" aria-label="Status filter">
+        {filterTabs.map((tab) => (
+          <a
+            href={`/admin/vereine${tab.key ? `?status=${tab.key}` : ''}`}
+            aria-current={(status ?? '') === tab.key ? 'page' : undefined}
+          >{tab.label}</a>
+        ))}
+      </nav>
+
+      {clubs.data.items.length === 0 ? (
+        <div class="panel">
+          <p>Keine Vereine in dieser Ansicht.</p>
+        </div>
+      ) : (
+        <>
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="Vereinsliste">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Verein</th>
+                  <th scope="col">Kurzname</th>
+                  <th scope="col">Kategorie</th>
+                  <th scope="col">Ort</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Registriert</th>
+                </tr>
+              </thead>
+              <tbody>
+                {clubs.data.items.map((c) => (
+                  <tr>
+                    <th scope="row"><a href={`/admin/vereine/${c.id}`}>{c.name}</a></th>
+                    <td data-label="Kurzname">{c.slug}</td>
+                    <td data-label="Kategorie">{site.labels[c.category] ?? c.category}</td>
+                    <td data-label="Ort">{c.address.locality ?? '–'}</td>
+                    <td data-label="Status">
+                      <span class={`status status-${c.status}`}>
+                        {statusLabels[c.status] ?? c.status}
+                      </span>
+                    </td>
+                    <td data-label="Registriert"><time datetime={c.created_at}>{instantDay(c.created_at, site.zone)}</time></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination
+            page={clubs.data.page}
+            perPage={clubs.data.per_page}
+            total={clubs.data.total}
+            query={status ? { status } : {}}
+          />
+        </>
+      )}
+    </div>
+  </Base>
+)}
+<style>
+  .filter-tabs { display: flex; gap: 0.25rem; flex-wrap: wrap; margin-block-end: 1.5rem; }
+  .filter-tabs a {
+    padding: 0.5rem 0.8rem; color: var(--ink); text-decoration: none;
+    font: 800 1rem var(--display); text-transform: uppercase; letter-spacing: 0.06em;
+    border-block-end: 3px solid transparent;
+  }
+  .filter-tabs a:hover { border-color: var(--rule); }
+  .filter-tabs a[aria-current] { border-color: var(--rust); }
+
+  .table-wrapper {
+    overflow: auto; max-inline-size: 100%; container-type: inline-size;
+    background: var(--card); border: 2px solid var(--edge); box-shadow: var(--hard);
+  }
+  table { border-collapse: collapse; inline-size: 100%; }
+  th, td { padding: 0.75rem 1rem; text-align: start; vertical-align: top; border-block-end: 1px solid var(--rule); }
+  thead th {
+    font: 500 0.75rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--muted); border-block-end: 2px solid var(--edge); white-space: nowrap;
+  }
+  tbody th { font: 700 1.0625rem var(--body); }
+  tbody tr:last-child :is(th, td) { border-block-end: none; }
+  tbody tr:hover { background: var(--card-2); }
+  td { white-space: nowrap; }
+
+  .status { font-weight: 700; }
+  .status-active { color: var(--land); }
+  .status-pending { color: var(--rust); }
+  .status-rejected, .status-suspended, .status-deleted { color: var(--stamp); }
+
+  /* Stacked cards on narrow containers: labels injected per cell. */
+  @container (width < 42rem) {
+    table, tbody, tr, th, td { display: block; }
+    thead { display: none; }
+    tbody tr { padding-block: 0.75rem; border-block-end: 2px solid var(--rule); }
+    tbody tr:last-child { border-block-end: none; }
+    th, td { border: none; padding: 0.15rem 1rem; white-space: normal; }
+    tbody th { font-size: 1.25rem; padding-block-end: 0.35rem; }
+    td::before {
+      content: attr(data-label) ': ';
+      font: 500 0.75rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+    }
+  }
+</style>

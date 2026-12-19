@@ -32,6 +32,7 @@ backend spec wins and this document is fixed.
 | 2026-12-18 | S5: Registration (§5.10) and email verification built against backend PR #64 (`POST /api/v1/auth/register`, `POST /api/v1/auth/verify-email`). Routes `/registrieren`, `/registrieren/danke`, `/registrieren/bestaetigen`. UI-AC26. |
 | 2026-12-18 | S5 hardening: declaration/terms text in the registration form now rendered through markdown-it `html: false` (was raw `set:html` — XSS vector). `REGISTRATION_ENABLED` env var added as UI-level kill switch: `false` returns 404 for all `/registrieren` routes in middleware before any page code or backend call. |
 | 2026-12-18 | S4: Login (`/anmelden`), logout (`POST /abmelden`), and club area (`/verwaltung` — overview, profile, events, announcements, password) built. Header shows login state based on session cookie. UI-AC18–UI-AC23. |
+| 2026-12-19 | S6: Admin club list (`/admin/vereine`) with status filter tabs added. Spec §5.13 detailed. E2e tests for S4, S5, S6 added (`e2e/club-area.spec.ts`, `e2e/registration.spec.ts`, `e2e/admin.spec.ts`). |
 
 ### 0.3 Open questions
 
@@ -394,7 +395,26 @@ unauthenticated requests get `303` to `/anmelden?next=<path>`.
 
 ### 5.13 Admin
 
-`TODO` (S6), once the admin API exists (backend §5.10.3 Admin).
+All pages require an admin session (`is_admin` in `GET /api/v1/auth/me`);
+unauthenticated requests get `303` to `/anmelden?next=<path>`, authenticated
+non-admins get a 403 page.
+
+- `/admin` (overview): lists pending club registrations (`GET
+  /api/v1/admin/clubs?status=pending`) with name, slug, category, locality,
+  registration date and email verification state. Links to the club detail
+  page and to `/admin/vereine` for the full list.
+- `/admin/vereine` (club list): all clubs with status filter tabs (Alle, In
+  Prüfung, Aktiv, Gesperrt, Abgelehnt, Gelöscht). `GET /api/v1/admin/clubs`
+  with the `status` query parameter. Paged. Each row links to the detail
+  page.
+- `/admin/vereine/{id}` (club detail): full club data (profile, address,
+  register data, account, declaration text) plus flags (PLZ/location outside
+  region). For `pending` clubs: approve (`POST …/approve`) and reject (`POST
+  …/reject` with `reason`) actions, each with a no-JS confirmation step
+  (`?confirm=approve` / `?confirm=reject`). Non-pending clubs show a
+  read-only notice.
+- Suspend/unsuspend and report management (`/admin/meldungen`): `TODO`, once
+  the backend API exists (backend §5.10.3).
 
 ### 5.14 Legal pages
 
