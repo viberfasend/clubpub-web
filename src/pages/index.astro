@@ -5,6 +5,7 @@ import EventCard from '../components/EventCard.astro';
 import ClubCard from '../components/ClubCard.astro';
 import FilterForm from '../components/FilterForm.astro';
 import RegionMap from '../components/RegionMap.astro';
+import MapIsland from '../components/MapIsland.astro';
 import Subscribe from '../components/Subscribe.astro';
 import ErrorView from '../components/ErrorView.astro';
 import { api, load, siteData } from '../lib/load';
@@ -42,6 +43,12 @@ const t = site.theme;
         <div><p class="kicker">Nr. 01 — {t.copy.events}</p><h2 id="termine">Die nächsten Termine</h2></div>
         <a class="btn ghost" href="/termine">Alle Termine</a>
       </div>
+      <MapIsland
+        dataUrl="/map.geojson"
+        label="Karte der Termine und Vereine"
+        fallback="Die Karte braucht JavaScript. Die Liste unten zeigt alle Termine."
+        height="20rem"
+      />
       {events.data.items.length
         ? <ul class="grid">{events.data.items.map((e) => <EventCard event={e} labels={site.labels} zone={site.zone} theme={t} />)}</ul>
         : <p class="panel">{t.copy.noEvents}</p>}

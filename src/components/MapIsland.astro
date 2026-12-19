@@ -1,0 +1,78 @@
+---
+// Spec: §5.15 Map island. Renders a map container; the client-side script
+// (src/lib/map/maplibre.ts) enhances it with MapLibre GL. Without JS, a note
+// points to the list as the full content (backend §5.10.4).
+// The map fetches /map.geojson (proxied to the backend) with the current
+// filter; all assets are same-origin (spec §7.3, UI-AC10).
+interface Props {
+  /** URL path for the GeoJSON data, including any filter query string. */
+  dataUrl: string;
+  /** Accessible label for the map region. */
+  label: string;
+  /** No-JS fallback text. */
+  fallback: string;
+  /** Initial centre [lon, lat]. */
+  center?: [number, number];
+  /** Initial zoom level. */
+  zoom?: number;
+  /** Height of the map container (CSS length). */
+  height?: string;
+}
+const {
+  dataUrl,
+  label,
+  fallback,
+  center = [7.0, 49.3],
+  zoom = 8,
+  height = '24rem',
+} = Astro.props;
+---
+<div
+  class="map-island"
+  data-map-island
+  data-data-url={dataUrl}
+  data-center={JSON.stringify(center)}
+  data-zoom={zoom}
+  role="region"
+  aria-label={label}
+  style={`--map-height: ${height}`}
+>
+  <div class="map-canvas" data-map-canvas aria-hidden="true"></div>
+  <p class="map-fallback" data-map-fallback>{fallback}</p>
+</div>
+<script>
+  import { initMapIsland } from '../lib/map/maplibre';
+  initMapIsland();
+</script>
+<style>
+  .map-island {
+    position: relative;
+    block-size: var(--map-height);
+    background: var(--card);
+    border: 2px solid var(--edge);
+    box-shadow: var(--hard);
+    overflow: hidden;
+  }
+  .map-canvas {
+    position: absolute;
+    inset: 0;
+    display: none;
+  }
+  .map-island.map-ready .map-canvas {
+    display: block;
+  }
+  .map-island.map-ready .map-fallback {
+    display: none;
+  }
+  .map-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    block-size: 100%;
+    margin: 0;
+    padding: 1rem;
+    color: var(--muted);
+    font: 400 0.9375rem var(--body);
+    text-align: center;
+  }
+</style>

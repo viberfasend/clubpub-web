@@ -1,0 +1,75 @@
+---
+// Spec: §5.15 Map picker for the club area. A map where clicking sets the
+// club's coordinates (lat/lon inputs). Without JS the numeric inputs remain
+// usable (spec §7.1). Enhancement only (UI-AC22).
+interface Props {
+  /** Current latitude value. */
+  lat: string;
+  /** Current longitude value. */
+  lon: string;
+  /** Input name for latitude (default: location.lat). */
+  latName?: string;
+  /** Input name for longitude (default: location.lon). */
+  lonName?: string;
+}
+const {
+  lat,
+  lon,
+  latName = 'location.lat',
+  lonName = 'location.lon',
+} = Astro.props;
+
+const hasPosition = lat !== '' && lon !== '';
+const center: [number, number] = hasPosition
+  ? [Number(lon), Number(lat)]
+  : [7.0, 49.3];
+---
+<div
+  class="map-picker"
+  data-map-picker
+  data-lat-name={latName}
+  data-lon-name={lonName}
+  data-center={JSON.stringify(center)}
+  data-zoom={hasPosition ? '14' : '8'}
+>
+  <div class="map-canvas" data-map-canvas aria-hidden="true"></div>
+  <p class="map-fallback" data-map-fallback>
+    Die Karte braucht JavaScript. Du kannst die Koordinaten auch direkt eingeben.
+  </p>
+</div>
+<script>
+  import { initMapPicker } from '../lib/map/maplibre';
+  initMapPicker();
+</script>
+<style>
+  .map-picker {
+    position: relative;
+    block-size: 16rem;
+    background: var(--card);
+    border: 2px solid var(--edge);
+    box-shadow: var(--hard);
+    overflow: hidden;
+  }
+  .map-canvas {
+    position: absolute;
+    inset: 0;
+    display: none;
+  }
+  .map-picker.map-ready .map-canvas {
+    display: block;
+  }
+  .map-picker.map-ready .map-fallback {
+    display: none;
+  }
+  .map-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    block-size: 100%;
+    margin: 0;
+    padding: 1rem;
+    color: var(--muted);
+    font: 400 0.9375rem var(--body);
+    text-align: center;
+  }
+</style>

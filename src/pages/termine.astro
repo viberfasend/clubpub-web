@@ -5,6 +5,7 @@ import EventCard from '../components/EventCard.astro';
 import FilterForm from '../components/FilterForm.astro';
 import Pagination from '../components/Pagination.astro';
 import Subscribe from '../components/Subscribe.astro';
+import MapIsland from '../components/MapIsland.astro';
 import ErrorView from '../components/ErrorView.astro';
 import { api, load, listQuery, siteData } from '../lib/load';
 import { errorMessage } from '../lib/i18n/errors';
@@ -19,6 +20,11 @@ const invalid = events.error?.status === 400 ? events.error : null;
 const fatal = site.error ?? (invalid ? undefined : events.error);
 if (invalid) Astro.response.status = 400;
 const { q: _q, ...feedQuery } = filter;
+
+// Map data URL carries the same filter as the list (spec §5.15).
+const mapParams = new URLSearchParams();
+for (const [k, v] of Object.entries(filter)) mapParams.set(k, v);
+const mapDataUrl = `/map.geojson${mapParams.size ? `?${mapParams}` : ''}`;
 ---
 {fatal || !site.instance ? <ErrorView error={fatal ?? { status: 500, error: 'internal' }} /> : (
   <Base title="Termine" site={site.instance.name} theme={site.theme}>
@@ -30,6 +36,14 @@ const { q: _q, ...feedQuery } = filter;
     </div></div>
     <div class="wrap section cols">
       <div>
+        {!invalid && (
+          <MapIsland
+            dataUrl={mapDataUrl}
+            label="Karte der Termine"
+            fallback="Die Karte braucht JavaScript. Die Liste zeigt alle Termine der Auswahl."
+            height="18rem"
+          />
+        )}
         {events.data && (events.data.items.length
           ? <>
               <ul class="list">{events.data.items.map((e) => <EventCard event={e} labels={site.labels} zone={site.zone} theme={site.theme} />)}</ul>
