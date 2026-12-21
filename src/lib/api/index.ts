@@ -7,8 +7,14 @@ import { createBackend, type Backend } from './client';
 export * from './client';
 export type * from './extra';
 
-/** A backend client for the browser request behind `ctx`. */
-export function backendFor(ctx: Pick<APIContext, 'request' | 'clientAddress'>): Backend {
+/**
+ * A backend client for the browser request behind `ctx`. `minTimeoutMs` raises
+ * the timeout for calls in which the backend itself waits for others (§2.1).
+ */
+export function backendFor(
+  ctx: Pick<APIContext, 'request' | 'clientAddress'>,
+  minTimeoutMs = 0,
+): Backend {
   const cfg = config();
   let peer: string | null = null;
   try {
@@ -22,6 +28,6 @@ export function backendFor(ctx: Pick<APIContext, 'request' | 'clientAddress'>): 
       forwardedFor: ctx.request.headers.get('x-forwarded-for'),
       peer,
     },
-    { backendUrl: cfg.backendUrl, publicOrigin: cfg.publicOrigin, timeoutMs: cfg.backendTimeoutMs },
+    { backendUrl: cfg.backendUrl, publicOrigin: cfg.publicOrigin, timeoutMs: Math.max(cfg.backendTimeoutMs, minTimeoutMs) },
   );
 }

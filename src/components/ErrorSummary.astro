@@ -1,0 +1,29 @@
+---
+// Error summary at the top of a form, linking to the fields. Spec: §6, §2.2
+import type { ApiError } from '../lib/api';
+import { errorMessage, fieldMessage } from '../lib/i18n/errors';
+interface Props {
+  error: ApiError;
+  /** Field name → label; fields without a label are listed by message only. */
+  labels?: Record<string, string>;
+  /** Field name → id of its control, where the two differ. */
+  targets?: Record<string, string>;
+}
+const { error, labels = {}, targets = {} } = Astro.props;
+---
+<div class="error" role="alert">
+  <p>{errorMessage(error)}</p>
+  {Object.keys(error.fields).length > 0 && (
+    <ul>
+      {Object.entries(error.fields).map(([field, code]) => (
+        <li>{labels[field] ? <><a href={`#${targets[field] ?? field}`}>{labels[field]}</a>: {fieldMessage(code)}</> : fieldMessage(code)}</li>
+      ))}
+    </ul>
+  )}
+</div>
+<style>
+  .error { margin-block-end: 1.5rem; }
+  p { margin: 0; }
+  ul { margin: 0.5rem 0 0; padding-inline-start: 1.25rem; }
+  a { color: inherit; }
+</style>

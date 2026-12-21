@@ -1,0 +1,50 @@
+---
+// Spec: §5.16 Edit a feed source
+import ErrorView from '../../../../components/ErrorView.astro';
+import FeedShell from '../../../../components/FeedShell.astro';
+import FeedSourceForm from '../../../../components/FeedSourceForm.astro';
+import type { ApiError } from '../../../../lib/api';
+import { attempt, feedPage, readSourceForm, termsVersion } from '../../../../lib/feed-page';
+import { mappingToForm } from '../../../../lib/feeds';
+import { setFlash } from '../../../../lib/flash';
+
+const page = await feedPage(Astro);
+if (page instanceof Response) return page;
+const { client, site } = page;
+const params = { path: { id: Astro.params.id! } };
+const [{ terms, error: termsError }, source] = await Promise.all([
+  termsVersion(client),
+  attempt(client.GET('/api/v1/me/feed-sources/{id}', { params })),
+]);
+const loadError = page.error ?? source.error ?? termsError;
+const s = source.data;
+const askTerms = !!terms && s?.terms_version !== terms;
+
+let error: ApiError | undefined;
+let values: Record<string, string> = s ? {
+  url: s.url, default_kind: s.default_kind, publish_policy: s.publish_policy,
+  poll_interval_seconds: String(s.poll_interval_seconds), ...mappingToForm(s.mapping),
+} : {};
+if (!loadError && Astro.request.method === 'POST') {
+  const form = readSourceForm(await Astro.request.formData(), askTerms);
+  values = form.values;
+  error = form.error;
+  if (form.input) {
+    ({ error } = await attempt(client.PATCH('/api/v1/me/feed-sources/{id}', { params, body: form.input })));
+    if (!error) {
+      setFlash(Astro.cookies, 'feed_saved');
+      return Astro.redirect(`/verwaltung/feeds/${params.path.id}`, 303);
+    }
+  }
+  if (error) Astro.response.status = error.status;
+}
+---
+{loadError || !site.instance || !s ? <ErrorView error={loadError ?? { status: 500, error: 'internal' }} /> : (
+  <FeedShell title="Feed bearbeiten" site={site.instance.name} theme={site.theme} back={[`/verwaltung/feeds/${s.id}`, 'Feed']}>
+    {s.status === 'active' && (
+      <p class="notice" style="margin-block-end: 1.5rem">Nach dem Speichern wird der Feed nicht mehr abgerufen, bis du ihn wieder aktivierst.</p>
+    )}
+    <FeedSourceForm action={`/verwaltung/feeds/${s.id}/bearbeiten`} cancel={`/verwaltung/feeds/${s.id}`} submit="Speichern"
+      values={values} error={error} terms={terms} askTerms={askTerms} />
+  </FeedShell>
+)}

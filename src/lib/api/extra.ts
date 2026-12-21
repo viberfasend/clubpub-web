@@ -113,7 +113,45 @@ interface AdminRejectOp {
   responses: { 200: Json<AdminClub> } & AdminErrors;
 }
 
+/** One feed import operation (backend §5.15.6). */
+type FeedOp<Ok, Body = never, Path = never, Query = never> = {
+  parameters: { header?: never; cookie?: never } & ([Path] extends [never] ? { path?: never } : { path: Path }) &
+    ([Query] extends [never] ? { query?: never } : { query?: Query });
+  responses: { 200: Ok } & AdminErrors & { 429: Json<ErrorBody> };
+} & ([Body] extends [never]
+  ? { requestBody?: never }
+  : { requestBody: { content: { 'application/json': Body } } });
+type NoContent = { headers: { [name: string]: unknown }; content?: never };
+interface FeedPathItem {
+  parameters: { query?: never; header?: never; path?: never; cookie?: never };
+}
+
 export interface ExtraPaths {
+  '/api/v1/me/feed-sources': FeedPathItem & {
+    get: FeedOp<Json<Page<FeedSource>>, never, never, { page?: number; per_page?: number }>;
+    post: FeedOp<Json<FeedSource>, FeedSourceInput>;
+  };
+  '/api/v1/me/feed-sources/{id}': FeedPathItem & {
+    get: FeedOp<Json<FeedSource>, never, Id>;
+    patch: FeedOp<Json<FeedSource>, Partial<FeedSourceInput>, Id>;
+    delete: FeedOp<NoContent, never, Id>;
+  };
+  '/api/v1/me/feed-sources/{id}/preview': FeedPathItem & {
+    post: FeedOp<Json<FeedItem[]>, { limit?: number }, Id>;
+  };
+  '/api/v1/me/feed-sources/{id}/activate': FeedPathItem & {
+    post: FeedOp<Json<FeedSource>, { existing: string }, Id>;
+  };
+  '/api/v1/me/feed-items': FeedPathItem & {
+    get: FeedOp<Json<Page<FeedItem>>, never, never, FeedItemsQuery>;
+  };
+  '/api/v1/me/feed-items/{id}': FeedPathItem & {
+    get: FeedOp<Json<FeedItem>, never, Id>;
+    patch: FeedOp<Json<FeedItem>, FeedItemReview, Id>;
+  };
+  '/api/v1/me/feed-items/{id}/publish': FeedPathItem & {
+    post: FeedOp<Json<FeedItem>, never, Id>;
+  };
   '/api/v1/clubs': PathItem<Get<Omit<ListQuery, 'from' | 'to'>, never, Page<Schemas['ClubPublic']>>>;
   '/api/v1/clubs/{slug}': PathItem<Get<never, Slug, Schemas['ClubPublic']>>;
   '/api/v1/clubs/{slug}/events': PathItem<Get<ListQuery, Slug, Page<Schemas['EventPublic']>>>;
@@ -318,4 +356,70 @@ export interface AdminClubsQuery {
 /** Body of `POST /api/v1/admin/clubs/{id}/reject` (backend §5.10.5): required, max 1000. */
 export interface RejectInput {
   reason: string;
+}
+
+// Feed import (backend §5.15.2, §5.15.6). The document types the responses,
+// but not `mapping`, the drafts and the request bodies.
+
+export type FeedKind = 'event' | 'note';
+
+export type FeedSelector = { field: string } | { namespace: string; name: string; attribute?: string };
+
+/** Versioned mapping; `event` stays open because the UI passes own mappings through. */
+export interface FeedMapping {
+  version: number;
+  event?: Record<string, unknown>;
+  categories?: { event?: string[]; note?: string[] };
+}
+
+export type FeedSource = Omit<Schemas['FeedSourceJson'], 'mapping'> & { mapping: FeedMapping };
+
+export interface FeedSourceInput {
+  url: string;
+  default_kind: string;
+  publish_policy: string;
+  mapping: FeedMapping;
+  poll_interval_seconds?: number;
+  terms_version?: string;
+}
+
+/** The event draft is flat, unlike `EventInput`. */
+export interface FeedEventDraft {
+  name: string | null;
+  description: string | null;
+  category?: string | null;
+  all_day: boolean;
+  start_local: string | null;
+  end_local: string | null;
+  timezone: string;
+  location_name: string | null;
+  street: string | null;
+  postal_code: string | null;
+  locality: string | null;
+  lat: number | null;
+  lon: number | null;
+}
+
+export interface FeedNoteDraft {
+  content: string;
+}
+
+export type FeedItem = Omit<Schemas['FeedItemJson'], 'event' | 'note'> & {
+  event?: FeedEventDraft;
+  note?: FeedNoteDraft;
+};
+
+export interface FeedItemsQuery {
+  source_id?: string;
+  status?: string;
+  page?: number;
+  per_page?: number;
+}
+
+export interface FeedItemReview {
+  decision: 'pending' | 'approved' | 'ignored';
+  content_hash?: string;
+  reviewed_kind?: FeedKind;
+  event?: FeedEventDraft;
+  note?: FeedNoteDraft;
 }

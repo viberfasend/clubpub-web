@@ -49,6 +49,21 @@ export const FIELD_MESSAGES: Readonly<Record<string, string>> = {
   must_be_true: 'Bitte bestätigen.',
   incomplete_location: 'Bitte gib Breite und Länge zusammen an.',
   outdated: 'Der Text wurde inzwischen geändert. Bitte lade die Seite neu und bestätige ihn noch einmal.',
+  // Feed import (backend §5.15.6).
+  invalid_feed_url: 'Das ist keine erlaubte Feed-Adresse. Sie muss mit https:// beginnen und öffentlich erreichbar sein.',
+  unsupported_feed_format: 'Dieses Format wird nicht unterstützt. Möglich sind RSS 2.0 und Atom 1.0.',
+  invalid_mapping: 'Die Zuordnung ist ungültig. Prüfe das JSON und ob eine Kategorie doppelt vorkommt.',
+  incomplete_draft: 'Der Entwurf ist unvollständig. Wähle Termin oder Mitteilung und fülle die Angaben aus.',
+  stale_draft: 'Der Eintrag hat sich inzwischen geändert. Bitte lade die Seite neu und prüfe ihn noch einmal.',
+  feed_fetch_failed: 'Der Feed konnte nicht abgerufen werden. Prüfe die Adresse oder versuche es später noch einmal.',
+  feed_parse_failed: 'Unter dieser Adresse liegt kein lesbarer RSS- oder Atom-Feed.',
+  feed_too_large: 'Der Feed ist zu groß.',
+  ai_not_enabled: 'KI-Unterstützung ist auf dieser Instanz nicht verfügbar.',
+  conflicting_values: 'Der Feed liefert widersprüchliche Werte.',
+  conflicting_rules: 'Die Kategorien passen zu Termin und Mitteilung zugleich.',
+  structured_conflict: 'Der Eintrag enthält Termindaten, passt aber nicht zur Voreinstellung.',
+  identity_conflict: 'Mehrere Einträge im Feed haben dieselbe Kennung.',
+  ambiguous_local_time: 'Diese Uhrzeit gibt es wegen der Zeitumstellung zweimal.',
 };
 
 const GENERIC_ERROR = 'Das hat leider nicht geklappt. Bitte versuche es noch einmal.';

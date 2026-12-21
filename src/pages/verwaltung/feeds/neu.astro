@@ -1,0 +1,40 @@
+---
+// Spec: §5.16 Add a feed source
+import ErrorView from '../../../components/ErrorView.astro';
+import FeedShell from '../../../components/FeedShell.astro';
+import FeedSourceForm from '../../../components/FeedSourceForm.astro';
+import type { ApiError } from '../../../lib/api';
+import { attempt, feedPage, readSourceForm, termsVersion } from '../../../lib/feed-page';
+import { setFlash } from '../../../lib/flash';
+
+const page = await feedPage(Astro);
+if (page instanceof Response) return page;
+const { client, site } = page;
+const { terms, error: termsError } = await termsVersion(client);
+const loadError = page.error ?? termsError;
+
+let error: ApiError | undefined;
+let values: Record<string, string> = {
+  default_kind: 'review', publish_policy: 'review', poll_interval_seconds: '900', event_fields: 'none',
+};
+if (!loadError && Astro.request.method === 'POST') {
+  const form = readSourceForm(await Astro.request.formData(), !!terms);
+  values = form.values;
+  error = form.error;
+  if (form.input) {
+    const created = await attempt(client.POST('/api/v1/me/feed-sources', { body: form.input }));
+    if (created.data) {
+      setFlash(Astro.cookies, 'feed_created');
+      return Astro.redirect(`/verwaltung/feeds/${created.data.id}`, 303);
+    }
+    error = created.error;
+  }
+  if (error) Astro.response.status = error.status;
+}
+---
+{loadError || !site.instance ? <ErrorView error={loadError ?? { status: 500, error: 'internal' }} /> : (
+  <FeedShell title="Feed hinzufügen" site={site.instance.name} theme={site.theme} back={['/verwaltung/feeds', 'Feeds']}>
+    <FeedSourceForm action="/verwaltung/feeds/neu" cancel="/verwaltung/feeds" submit="Feed speichern"
+      values={values} error={error} terms={terms} askTerms={true} />
+  </FeedShell>
+)}

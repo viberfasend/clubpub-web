@@ -39,3 +39,8 @@ export function badge(local: string) {
 export function instantDay(timestamp: string, zone: string): string {
   return new Intl.DateTimeFormat('de-DE', { dateStyle: 'long', timeZone: zone }).format(new Date(timestamp));
 }
+
+export function instantTime(timestamp: string, zone: string): string {
+  const text = new Intl.DateTimeFormat('de-DE', { dateStyle: 'long', timeStyle: 'short', timeZone: zone }).format(new Date(timestamp));
+  return `${text} Uhr`;
+}

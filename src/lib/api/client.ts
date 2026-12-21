@@ -4,7 +4,9 @@ import createClient, { type Client, type Middleware } from 'openapi-fetch';
 import type { paths } from './schema';
 import type { ExtraPaths } from './extra';
 
-export type ApiPaths = paths & ExtraPaths;
+// Hand-written entries replace generated ones: the document leaves request
+// bodies untyped (UQ-04).
+export type ApiPaths = Omit<paths, keyof ExtraPaths> & ExtraPaths;
 export type Api = Client<ApiPaths>;
 
 /** What the UI server knows about the browser request it is serving. */

@@ -1,0 +1,110 @@
+---
+// Form for creating and editing a feed source. Spec: §5.16; backend §5.15.6
+import ErrorSummary from './ErrorSummary.astro';
+import Field from './Field.astro';
+import type { ApiError } from '../lib/api';
+import { INTERVALS, KIND, POLICY, intervalLabel } from '../lib/feeds';
+import { fieldMessages } from '../lib/i18n/errors';
+interface Props {
+  action: string;
+  cancel: string;
+  submit: string;
+  values: Record<string, string>;
+  error?: ApiError;
+  /** Current terms version; unset if the instance has no terms. */
+  terms?: string;
+  /** Whether the club still has to accept these terms. */
+  askTerms: boolean;
+}
+const { action, cancel, submit, values, error, terms, askTerms } = Astro.props;
+const errors = error ? fieldMessages(error) : {};
+const v = (name: string) => values[name] ?? '';
+const labels = {
+  url: 'Feed-Adresse', default_kind: 'Voreinstellung', publish_policy: 'Veröffentlichung',
+  poll_interval_seconds: 'Abruf', mapping: 'Zuordnung', terms_version: 'Nutzungsregeln',
+};
+const interval = Number(v('poll_interval_seconds'));
+const intervals = INTERVALS.some(([s]) => s === interval) || !interval
+  ? INTERVALS : [...INTERVALS, [interval, intervalLabel(interval)] as [number, string]];
+const kindHints: Record<string, string> = {
+  event: 'Der Feed enthält nur Veranstaltungen.',
+  note: 'Der Feed enthält nur Neuigkeiten.',
+  review: 'Der Feed ist gemischt. Was keine Kategorie erkennt, ordnest du selbst zu.',
+};
+const policyHints: Record<string, string> = {
+  review: 'Jeder Eintrag wartet auf dich.',
+  automatic: 'Neue Einträge gehen ohne Rückfrage ins Fediverse. Unklare und unvollständige warten trotzdem auf dich.',
+};
+---
+{error && <ErrorSummary error={error} labels={labels} targets={{ mapping: 'event_fields', default_kind: 'default_kind-event', publish_policy: 'publish_policy-review' }} />}
+<form method="post" action={action} class="wide" novalidate>
+  <fieldset>
+    <legend>Feed</legend>
+    <Field name="url" label="Feed-Adresse" type="url" value={v('url')} required error={errors.url}
+      placeholder="https://www.mein-verein.de/feed/" hint="RSS 2.0 oder Atom. Bei WordPress meist die Adresse der Website mit /feed/ am Ende." />
+    <Field name="poll_interval_seconds" label="Abruf" as="select" value={v('poll_interval_seconds')}
+      options={intervals.map(([s, text]) => [String(s), text])} error={errors.poll_interval_seconds} />
+  </fieldset>
+
+  <fieldset aria-describedby={errors.default_kind ? 'default_kind-error' : undefined}>
+    <legend>Was steht im Feed?</legend>
+    {Object.entries(KIND).map(([kind, label]) => (
+      <label class="check">
+        <input type="radio" id={`default_kind-${kind}`} name="default_kind" value={kind} checked={v('default_kind') === kind} />
+        <span><strong>{kind === 'event' ? 'Termine' : kind === 'note' ? 'Mitteilungen' : label}</strong><br /><span class="muted">{kindHints[kind]}</span></span>
+      </label>
+    ))}
+    {errors.default_kind && <span class="field-error" id="default_kind-error">{errors.default_kind}</span>}
+  </fieldset>
+
+  <fieldset aria-describedby={errors.publish_policy ? 'publish_policy-error' : undefined}>
+    <legend>Veröffentlichung</legend>
+    {Object.entries(POLICY).map(([policy, label]) => (
+      <label class="check">
+        <input type="radio" id={`publish_policy-${policy}`} name="publish_policy" value={policy} checked={v('publish_policy') === policy} />
+        <span><strong>{label}</strong><br /><span class="muted">{policyHints[policy]}</span></span>
+      </label>
+    ))}
+    {errors.publish_policy && <span class="field-error" id="publish_policy-error">{errors.publish_policy}</span>}
+  </fieldset>
+
+  <fieldset>
+    <legend>Zuordnung</legend>
+    <p class="muted">Kategorien aus dem Feed entscheiden, was ein Eintrag wird. Eine Kategorie pro Zeile, genau wie im Feed geschrieben.</p>
+    <div class="field-row">
+      <Field name="categories_event" label="Kategorien für Termine" as="textarea" rows="3" value={v('categories_event')} />
+      <Field name="categories_note" label="Kategorien für Mitteilungen" as="textarea" rows="3" value={v('categories_note')} />
+    </div>
+    <Field name="event_fields" label="Beginn eines Termins" as="select" value={v('event_fields')} error={errors.mapping}
+      options={[
+        ['none', 'Trage ich selbst ein'],
+        ['module', 'Aus den Termindaten im Feed (RSS-Event-Modul)'],
+        ['published', 'Veröffentlichungsdatum des Eintrags'],
+        ['custom', 'Eigene Zuordnung (JSON, siehe unten)'],
+      ]}
+      hint="Achtung beim Veröffentlichungsdatum: Es ist meist der Tag, an dem der Beitrag erschien, nicht der Tag der Veranstaltung." />
+    <details open={v('event_fields') === 'custom'}>
+      <summary>Eigene Zuordnung für Fachkundige</summary>
+      <Field name="event_mapping" label="Terminfelder als JSON" as="textarea" rows="8" value={v('event_mapping')} spellcheck="false"
+        hint={'Gilt nur mit „Eigene Zuordnung“. Beispiel: {"start": [{"namespace": "http://purl.org/rss/1.0/modules/event/", "name": "startdate"}]}'} />
+    </details>
+  </fieldset>
+
+  {terms && <input type="hidden" name="terms_version" value={terms} />}
+  {terms && askTerms && (
+    <fieldset>
+      <legend>Rechte an den Inhalten</legend>
+      <label class="check">
+        <input type="checkbox" id="terms_version" name="terms_accepted" value="true" required checked={v('terms_accepted') === 'true'}
+          aria-invalid={errors.terms_version ? 'true' : undefined} aria-describedby={errors.terms_version ? 'terms_version-error' : undefined} />
+        <span>Der Verein darf die Inhalte dieses Feeds hier veröffentlichen, und ich akzeptiere die <a href="/nutzungsregeln">Nutzungsregeln</a>.</span>
+      </label>
+      {errors.terms_version && <span class="field-error" id="terms_version-error">{errors.terms_version}</span>}
+    </fieldset>
+  )}
+
+  <div class="actions">
+    <button class="btn" type="submit">{submit}</button>
+    <a class="btn ghost" href={cancel}>Abbrechen</a>
+  </div>
+</form>
