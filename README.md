@@ -39,6 +39,10 @@ browser uses Astro on `:4321` while the backend thinks it runs on
    `[instance]` values. Copy `docs/terms.example.md` to `<data_dir>/terms.md`.
 3. Seed: `cargo run --example demo_seed -- <config>` (example from backend
    PR #54 until it is merged).
+   For the feed import (spec §5.16, `e2e/feeds.spec.ts`): `[feeds] enabled =
+   true` and a club account from `clubpub club create feedclub …`
+   (`E2E_FEED_EMAIL`, `E2E_FEED_PASSWORD`). `npm run gen:api` needs the feed
+   import enabled too, otherwise the document leaves its routes out.
 4. `cp .env.example .env`, then `astro dev --background`.
 
 Deployment (container image, nginx, rollback): [`docs/deploy.md`](docs/deploy.md).

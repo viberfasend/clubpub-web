@@ -1,0 +1,46 @@
+---
+// Spec: §5.16 Feed sources of the club
+import ErrorView from '../../../components/ErrorView.astro';
+import FeedShell from '../../../components/FeedShell.astro';
+import { feedPage } from '../../../lib/feed-page';
+import { KIND, SOURCE_STATUS } from '../../../lib/feeds';
+import { takeFlash } from '../../../lib/flash';
+import { fieldMessage } from '../../../lib/i18n/errors';
+import { load } from '../../../lib/load';
+
+const page = await feedPage(Astro);
+if (page instanceof Response) return page;
+const { client, site } = page;
+const sources = page.error ? undefined : await load(client.GET('/api/v1/me/feed-sources', { params: { query: { per_page: 50 } } }));
+const error = page.error ?? sources?.error;
+const list = sources?.data;
+const max = site.instance?.feeds?.max_sources_per_club ?? 0;
+const pending = list?.items.reduce((n, s) => n + s.pending_count, 0) ?? 0;
+const flash = error ? undefined : takeFlash(Astro.cookies);
+---
+{error || !site.instance || !list ? <ErrorView error={error ?? { status: 500, error: 'internal' }} /> : (
+  <FeedShell title="Feeds" site={site.instance.name} theme={site.theme} back={['/verwaltung', 'Vereinsbereich']} flash={flash}>
+    <p slot="lead" class="lead">Hol Termine und Neuigkeiten von deiner Website, statt sie doppelt einzutragen.</p>
+    <div class="section-head">
+      <a href="/verwaltung/feeds/eintraege">Einträge prüfen ({pending})</a>
+      {list.total < max
+        ? <a class="btn" href="/verwaltung/feeds/neu">Feed hinzufügen</a>
+        : <p class="muted">Mehr als {max} {max === 1 ? 'Feed ist' : 'Feeds sind'} auf dieser Instanz nicht möglich.</p>}
+    </div>
+    {list.items.length === 0 ? <p class="panel">Noch kein Feed eingerichtet.</p> : (
+      <ul class="list">
+        {list.items.map((s) => (
+          <li class="panel row">
+            <div>
+              <strong>{s.url}</strong>
+              <p><span class={`badge ${s.status}`}>{SOURCE_STATUS[s.status] ?? s.status}</span></p>
+              <p class="muted">Voreinstellung: {KIND[s.default_kind] ?? s.default_kind} · {s.pending_count} zu prüfen · {s.approved_count} freigegeben</p>
+              {s.last_error && <p class="problem">{fieldMessage(s.last_error.code)}</p>}
+            </div>
+            <a class="btn ghost small" href={`/verwaltung/feeds/${s.id}`} aria-label={`Verwalten: ${s.url}`}>Verwalten</a>
+          </li>
+        ))}
+      </ul>
+    )}
+  </FeedShell>
+)}

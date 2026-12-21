@@ -18,6 +18,10 @@ const BACKEND_FIELD_CODES = [
   'too_long_duration', 'invalid_local_time', 'invalid_timezone',
   'password_too_short', 'password_too_long', 'password_blocked',
   'must_be_https', 'must_be_true', 'incomplete_location', 'outdated',
+  'invalid_feed_url', 'unsupported_feed_format', 'invalid_mapping', 'incomplete_draft', 'stale_draft',
+  'feed_fetch_failed', 'feed_parse_failed', 'feed_too_large', 'ai_not_enabled',
+  // Item `validation_errors`, backend §5.15.3.
+  'conflicting_values', 'conflicting_rules', 'structured_conflict', 'identity_conflict', 'ambiguous_local_time',
 ];
 
 describe('UI-AC03 every backend error and field code has a German message', () => {

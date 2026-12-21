@@ -14,7 +14,7 @@ backend spec wins and this document is fixed.
 ### 0.1 Markers
 
 - `UI-ACxx` – acceptance criterion (§8). Each one has a test named after it.
-- **Slice** – the delivery slice (S0–S7, `docs/tasks.md`) that builds a page
+- **Slice** – the delivery slice (S0–S8, `docs/tasks.md`) that builds a page
   or feature.
 - *Pilot* / *MVP* – what the backend pilot (backend §4.1) supports. Pages for
   endpoints that do not exist yet are specified but built in later slices.
@@ -34,6 +34,7 @@ backend spec wins and this document is fixed.
 | 2026-12-18 | S4: Login (`/anmelden`), logout (`POST /abmelden`), and club area (`/verwaltung` — overview, profile, events, announcements, password) built. Header shows login state based on session cookie. UI-AC18–UI-AC23. |
 | 2026-12-19 | S6: Admin club list (`/admin/vereine`) with status filter tabs added. Spec §5.13 detailed. E2e tests for S4, S5, S6 added (`e2e/club-area.spec.ts`, `e2e/registration.spec.ts`, `e2e/admin.spec.ts`). |
 | 2026-12-19 | S2: Map island (MapLibre GL) built — `MapIsland` on `/` and `/termine` (filter-aware), `MapPicker` on `/verwaltung/profil`. Clusters, popups, keyboard operable, no-JS fallback. Minimal same-origin basemap (PMTiles deferred to S7, UQ-02). Spec §5.15 detailed. UI-AC14. |
+| 2026-12-21 | S8: Feed import (§5.16) specified and built against backend §5.15.6 (source setup, preview, activation, review queue). Routes `/verwaltung/feeds…`; flash cookie of §2.2 implemented; longer timeout for the preview call (§2.1); field codes of backend §5.15.6 in the error map. UI-AC32–UI-AC36. |
 
 ### 0.3 Open questions
 
@@ -65,6 +66,10 @@ backend spec wins and this document is fixed.
 - **UQ-09 Demo flag in the backend.** *Decided 2026-12-15 with the backend:*
   no; the demo flag is UI-only (`DEMO_MODE`). Operator text belongs in
   `[instance] description`.
+- **UQ-10 Feed import, open backend parts.** The manual poll route
+  (`POST …/feed-sources/{id}/poll`) and the poll worker are specified but not
+  built in the backend (F-11). There is no pause route either. The UI shows no
+  poll or pause button until the API offers them.
 - **UQ-06 Source link.** URL of the public repository for the AGPL footer
   link (`SOURCE_URL`); the repository is local only for now.
 
@@ -103,7 +108,7 @@ One module (`src/lib/api/`) makes every call to the backend. Rules:
 | `Cookie` of the browser request forwarded unchanged | session (backend §5.11.2) |
 | every `Set-Cookie` of the response passed to the browser response unchanged | login, logout, session renewal |
 | `X-Forwarded-For` = incoming value plus `, <peer address>` (or just the peer address) | rate limits per visitor (backend §5.12) |
-| `Accept: application/json`, timeout `BACKEND_TIMEOUT_MS` (default 5000), `redirect: "manual"` | predictable errors |
+| `Accept: application/json`, timeout `BACKEND_TIMEOUT_MS` (default 5000; the feed preview at least 15 s, because the backend itself fetches for up to 10 s, backend §5.15.4), `redirect: "manual"` | predictable errors |
 | errors parsed into `{status, error, message, fields}` (backend §5.10.1) | §7.4 |
 | backend unreachable or `5xx` → error page 503 / 500 (§5.12) | |
 
@@ -205,6 +210,8 @@ only place where UI paths are written down in code (`src/lib/routes.ts`).
 | `/verwaltung/termine`, `/neu`, `/{uuid}` | – | Club events §5.11 | S4 ✅ |
 | `/verwaltung/mitteilungen`, `/neu`, `/{uuid}/loeschen` | – | Club announcements §5.11 | S4 ✅ |
 | `/verwaltung/passwort` | – | Password change §5.11 | S4 ✅ |
+| `/verwaltung/feeds`, `/neu`, `/{id}`, `/{id}/bearbeiten` | – | Feed sources §5.16 | S8 ✅ |
+| `/verwaltung/feeds/eintraege`, `/{id}` | – | Feed review queue §5.16 | S8 ✅ |
 | `/admin`, `/admin/vereine`, `/admin/vereine/{id}` | `admin_club` | Admin §5.13 | S6 |
 | `/admin/meldungen` | `admin_reports` | Admin reports §5.13 | S6 |
 | `/impressum` | – | Impressum §5.14 | S1 |
@@ -458,6 +465,52 @@ note points to the list as the full content (backend §5.10.4, spec §7.1).
   numeric inputs remain usable without JS, UI-AC22).
 - **Colours:** design tokens `--map-*` in `src/styles/global.css` (spec §7.9).
 
+### 5.16 Feed import `/verwaltung/feeds…`
+
+A club connects the RSS/Atom feed of its own website; items become events or
+announcements (backend §5.15). The UI is a client of backend §5.15.6 only: it
+never fetches a feed, classifies nothing and publishes nothing by itself.
+
+Session rules as in §5.11. When `feeds.enabled` of `GET /instance` is not
+`true`, every route answers 404 and the club area shows no link. Success
+messages use the flash cookie (§2.2). Everything works without JS.
+
+- `/verwaltung/feeds` (GET): the club's sources with URL, status, open and
+  approved counts and the last error; link to the review queue. The link to
+  add a source is replaced by a notice at `max_sources_per_club`.
+- `/verwaltung/feeds/neu` and `/verwaltung/feeds/{id}/bearbeiten` (GET+POST),
+  same form:
+  - `url`, `default_kind` (event, announcement, decide per item),
+    `publish_policy` (`review` preselected; `automatic` explained as an
+    explicit opt-in), `poll_interval_seconds`;
+  - category labels per kind, one per line;
+  - where the event start comes from: nowhere, the RSS event module
+    (`http://purl.org/rss/1.0/modules/event/`), the publication date (always
+    with the warning that publication and event time can differ) or an own
+    mapping as JSON (the `event` object of backend §5.15.2). A stored mapping
+    that matches no preset opens as own mapping, unchanged;
+  - acceptance of the current terms: a required checkbox on creation, and on
+    editing when the terms changed since. AI assistance is not offered.
+  - Success: `303` to the source. Editing says that the source returns to
+    `pending` and must be activated again.
+- `/verwaltung/feeds/{id}` (GET+POST): status, settings and fetch health.
+  POST `_action`: `preview` (fetches up to 10 items as drafts, then `303` to
+  the queue of this source), `activate` with `existing` = `skip`, `review` or
+  `publish_approved`, `delete` with a confirmation step (`?confirm=delete`)
+  that says published items stay. An `active` source has no activation form.
+- `/verwaltung/feeds/eintraege` (GET): drafts, filters `status` (default
+  `pending`) and `source_id`, paged. Each row shows the title, suggested kind,
+  source date and problems in German.
+- `/verwaltung/feeds/eintraege/{id}` (GET+POST): the source text next to the
+  draft form. The kind is switched with links (`?art=event` / `?art=note`),
+  which prefill from the item; the kind of an already published item is
+  fixed. POST `_action`: `save` (`pending`), `approve`, `publish` (approve,
+  then publish), `ignore`. The first button, which the Enter
+  key triggers, is `save`. Every call sends the `content_hash` the form was
+  rendered with; `stale_draft` asks the user to reload. Problems of the stored
+  draft appear at their fields. A `published` item is read-only and links to
+  its event or announcement.
+
 ## 6. Components
 
 | Component | Used on | Notes |
@@ -661,6 +714,11 @@ Each criterion has a Playwright test (e2e, seeded backend) or a Vitest test
 | UI-AC29 | With `DEMO_MODE=true` every page shows the demo banner, a „Demo · “ title prefix and `noindex`; without it none of these | e2e + unit | S1 |
 | UI-AC30 | Form posts with `Origin = PUBLIC_ORIGIN` or the server's own origin are accepted (reverse proxy, direct); other origins get `403` | e2e + unit | S7 |
 | UI-AC31 | `/ui-health` answers `200` without a backend; the start script refuses to start with an invalid configuration | e2e + unit | S7 |
+| UI-AC32 | With feed import disabled on the instance, `/verwaltung/feeds…` answers 404 and the club area has no link to it; without a session it redirects to login | e2e no-JS | S8 ✅ |
+| UI-AC33 | A club adds, edits and deletes a feed source without JS; validation errors appear at the fields; a mapping survives editing unchanged | e2e no-JS + unit | S8 ✅ |
+| UI-AC34 | Preview fills the review queue; a fetch or parse failure shows a German message on the source page | e2e no-JS | S8 ✅ |
+| UI-AC35 | A club corrects, approves, publishes and ignores drafts without JS; an incomplete draft cannot be approved and names the fields | e2e no-JS + unit | S8 ✅ |
+| UI-AC36 | Activation requires an explicit choice for existing items, and an active source shows no activation form | e2e no-JS | S8 ✅ |
 | UI-AC27 | Admin can approve, reject, suspend and unsuspend clubs and resolve reports | e2e | S6 |
 
 ## 9. Tests

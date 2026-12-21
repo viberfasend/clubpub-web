@@ -16,6 +16,7 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 | S5 | Registration, verification (built, backend PR #64), password reset | §5.9, §5.10 | UI-AC26 |
 | S6 | Admin pages: approval queue, club list with status filters, club detail with approve/reject | §5.13 | UI-AC27 |
 | S7 | Deployment: Dockerfile, compose (backend, UI, Caddy), nightly demo reset | §3, UQ-01 | – |
+| S8 | Feed import: sources, preview, activation, review queue | §5.16 | UI-AC32–UI-AC36 |
 
 ## S0 Repository setup
 
@@ -112,6 +113,17 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 - [x] UI-AC14 e2e tests (JS + no-JS): `e2e/map.spec.ts` – §8
 - [ ] Self-hosted PMTiles basemap with glyphs and sprites (UQ-02): decide source, produce Saarland extract, add as static assets – §5.15, S7
 - [ ] Image size: maplibre-gl + pmtiles are client-only; trim from the runtime image – §10
+
+## S8 Feed import
+
+- [x] OpenAPI regenerated with `[feeds] enabled = true`; request bodies typed in `extra.ts` – §2.4
+- [x] Flash message cookie – §2.2
+- [x] Field codes of backend §5.15.6 – §7.4 (UI-AC03)
+- [x] Mapping presets, draft building (`src/lib/feeds.ts`) – §5.16 (UI-AC33, UI-AC35)
+- [x] `/verwaltung/feeds` list, create, detail, edit – §5.16 (UI-AC32–UI-AC34, UI-AC36)
+- [x] `/verwaltung/feeds/eintraege` queue and review page – §5.16 (UI-AC35)
+- [ ] "Fetch now" and pause buttons: need the backend routes (UQ-10) – §5.16
+- [ ] AI assistance opt-in: only after the backend's Q-12 review (backend §5.15.8)
 
 ## Later slices
 

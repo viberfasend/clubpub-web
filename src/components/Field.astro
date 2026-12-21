@@ -1,0 +1,33 @@
+---
+// A labelled form control with hint and error. Spec: §6 FormField, §2.2, §7.2
+interface Props {
+  name: string;
+  label: string;
+  as?: 'input' | 'textarea' | 'select';
+  value?: string;
+  error?: string;
+  hint?: string;
+  options?: [string, string][];
+  [attribute: string]: unknown;
+}
+const { name, label, as = 'input', value = '', error, hint, options = [], ...rest } = Astro.props;
+const describedBy = [error && `${name}-error`, hint && `${name}-hint`].filter(Boolean).join(' ') || undefined;
+const attrs = { id: name, name, 'aria-invalid': error ? 'true' : undefined, 'aria-describedby': describedBy, ...rest } as const;
+---
+<div class="field">
+  <label for={name}>{label}</label>
+  {as === 'textarea' ? <textarea {...attrs}>{value}</textarea>
+    : as === 'select' ? (
+      <select {...attrs}>
+        {options.map(([v, text]) => <option value={v} selected={v === value}>{text}</option>)}
+      </select>
+    ) : <input {...attrs} value={value} />}
+  {hint && <span class="hint" id={`${name}-hint`}>{hint}</span>}
+  {error && <span class="field-error" id={`${name}-error`}>{error}</span>}
+</div>
+<style>
+  .field { align-content: start; }
+  .hint { font: 400 0.875rem var(--body); text-transform: none; letter-spacing: 0; color: var(--muted); }
+  .field-error { font: 600 0.875rem var(--body); text-transform: none; letter-spacing: 0; color: var(--stamp); }
+  textarea { min-block-size: 8rem; inline-size: 100%; padding: 0.45rem 0.75rem; font: 400 1rem var(--body); text-transform: none; letter-spacing: 0; color: var(--ink); background: var(--card); border: 2px solid var(--edge); border-radius: 0; resize: vertical; }
+</style>

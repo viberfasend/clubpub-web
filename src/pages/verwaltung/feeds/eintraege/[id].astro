@@ -1,0 +1,185 @@
+---
+// Spec: §5.16 Review one feed item
+import ErrorSummary from '../../../../components/ErrorSummary.astro';
+import ErrorView from '../../../../components/ErrorView.astro';
+import FeedShell from '../../../../components/FeedShell.astro';
+import Field from '../../../../components/Field.astro';
+import type { ApiError, FeedItemReview } from '../../../../lib/api';
+import { attempt, feedPage } from '../../../../lib/feed-page';
+import { ITEM_STATUS, KIND, draftKind, draftValues, eventDraft, fieldLabel, formValues, noteDraft } from '../../../../lib/feeds';
+import { setFlash, takeFlash } from '../../../../lib/flash';
+import { instantDay } from '../../../../lib/format';
+import { fieldMessage, fieldMessages } from '../../../../lib/i18n/errors';
+
+const page = await feedPage(Astro);
+if (page instanceof Response) return page;
+const { client, site } = page;
+const id = Astro.params.id!;
+const params = { path: { id } };
+const self = `/verwaltung/feeds/eintraege/${id}`;
+const getItem = () => attempt(client.GET('/api/v1/me/feed-items/{id}', { params }));
+
+const loaded = page.error ? undefined : await getItem();
+const loadError = page.error ?? loaded?.error;
+let item = loaded?.data;
+const chosen = Astro.url.searchParams.get('art');
+let kind = item && draftKind(item, chosen);
+let values = item ? draftValues(item, site.zone) : {};
+let hash = item?.content_hash ?? '';
+let error: ApiError | undefined;
+
+if (item && Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = String(form.get('_action') ?? '');
+  const sent = formValues(form);
+  hash = sent.content_hash ?? '';
+  const flashFor = { save: 'item_saved', approve: 'item_approved', publish: 'item_published', ignore: 'item_ignored' } as const;
+  if (!Object.hasOwn(flashFor, action) || item.status === 'published') {
+    error = { status: 409, error: 'invalid_state', message: '', fields: {} };
+  } else {
+    let body: FeedItemReview;
+    if (action === 'ignore') {
+      // Without the draft: ignoring must not overwrite it.
+      body = { decision: 'ignored', content_hash: hash };
+    } else {
+      kind = draftKind(item, sent.kind);
+      values = sent;
+      body = {
+        decision: action === 'save' ? 'pending' : 'approved',
+        content_hash: hash,
+        ...(kind === 'event' ? { event: eventDraft(sent, site.zone) } : kind === 'note' ? { note: noteDraft(sent) } : {}),
+      };
+    }
+    ({ error } = await attempt(client.PATCH('/api/v1/me/feed-items/{id}', { params, body })));
+    if (!error && action === 'publish') {
+      ({ error } = await attempt(client.POST('/api/v1/me/feed-items/{id}/publish', { params })));
+      // The approval is stored even if publishing failed: show the new state.
+      if (error) item = (await getItem()).data ?? item;
+    }
+    if (!error) {
+      setFlash(Astro.cookies, flashFor[action as keyof typeof flashFor]);
+      const queue = `/verwaltung/feeds/eintraege?source_id=${encodeURIComponent(item.source_id)}`;
+      return Astro.redirect(action === 'save' ? self : queue, 303);
+    }
+  }
+  Astro.response.status = error.status;
+}
+
+// Problems of the stored draft, unless the form shows newer ones or another kind.
+const stored = item && !error && item.status !== 'published' && (!chosen || kind === draftKind(item))
+  ? Object.fromEntries(item.validation_errors.map((e) => [e.field, e.code])) : {};
+const errors: Record<string, string> = error ? fieldMessages(error) : fieldMessages({ fields: stored });
+const onForm = kind === 'event'
+  ? ['name', 'description', 'category', 'start_local', 'end_local', 'timezone', 'location_name', 'address.postal_code', 'location']
+  : kind === 'note' ? ['content'] : [];
+const general = Object.entries(stored).filter(([field]) => !onForm.includes(field));
+const labels = Object.fromEntries(onForm.map((f) => [f, fieldLabel(f)]));
+const v = (name: string) => values[name] ?? '';
+const flash = loadError ? undefined : takeFlash(Astro.cookies);
+// Only web links: the address comes from the feed.
+const original = item?.source_url && /^https?:\/\//i.test(item.source_url) ? item.source_url : undefined;
+---
+{loadError || !site.instance || !item ? <ErrorView error={loadError ?? { status: 500, error: 'internal' }} /> : (
+  <FeedShell title={item.title || 'Eintrag ohne Titel'} site={site.instance.name} theme={site.theme}
+    back={[`/verwaltung/feeds/eintraege?source_id=${encodeURIComponent(item.source_id)}`, 'Einträge prüfen']} flash={flash}>
+    <p slot="lead" class="lead">Status: <strong>{ITEM_STATUS[item.status] ?? item.status}</strong></p>
+    {error && <ErrorSummary error={error} labels={labels} targets={{ start_local: 'start_date', end_local: 'end_date', location: 'location.lat' }} />}
+
+    <div class="cols">
+      <div class="stack">
+        {item.status === 'published' ? (
+          <div class="panel">
+            <p>Dieser Eintrag ist als {KIND[item.object_type ?? ''] ?? 'Beitrag'} veröffentlicht.</p>
+            <p>
+              {item.object_type === 'event'
+                ? <a class="btn ghost" href={`/verwaltung/termine/${item.object_uuid}`}>Termin öffnen</a>
+                : <a class="btn ghost" href="/verwaltung/mitteilungen">Zu den Mitteilungen</a>}
+            </p>
+          </div>
+        ) : (
+          <>
+            {item.object_uuid && <p class="notice">Der Feed hat einen schon veröffentlichten Eintrag geändert. Erst mit „Veröffentlichen“ wird die Änderung übernommen.</p>}
+            {!item.identity_strong && <p class="notice">Dieser Eintrag hat im Feed keine feste Kennung. Er wird nie automatisch veröffentlicht.</p>}
+            {general.map(([field, code]) => <p class="notice">{fieldLabel(field)}: {fieldMessage(code)}</p>)}
+            {!item.object_type && (
+              <nav class="tabs" aria-label="Art des Eintrags">
+                {(['event', 'note'] as const).map((k) => (
+                  <a href={`${self}?art=${k}`} aria-current={kind === k ? 'page' : undefined}>{KIND[k]}</a>
+                ))}
+              </nav>
+            )}
+            <form method="post" action={kind ? `${self}?art=${kind}` : self} class="wide" novalidate>
+              <input type="hidden" name="content_hash" value={hash} />
+              {kind && <input type="hidden" name="kind" value={kind} />}
+              {kind === 'event' && (
+                <>
+                  <fieldset>
+                    <legend>Termin</legend>
+                    <Field name="name" label="Name" value={v('name')} required maxlength="200" error={errors.name} />
+                    <Field name="description" label="Beschreibung" as="textarea" value={v('description')} error={errors.description} />
+                    <Field name="category" label="Kategorie" as="select" value={v('category')} error={errors.category}
+                      options={[['', 'Wie Verein'], ...site.categories.map((c) => [c.slug, c.label] as [string, string])]} />
+                  </fieldset>
+                  <fieldset>
+                    <legend>Zeit</legend>
+                    <label class="check"><input type="checkbox" name="all_day" value="true" checked={v('all_day') === 'true'} /> Ganztägig</label>
+                    <div class="field-row">
+                      <Field name="start_date" label="Beginn: Datum" type="date" value={v('start_date')} required error={errors.start_local} />
+                      <Field name="start_time" label="Beginn: Uhrzeit" type="time" value={v('start_time')} />
+                    </div>
+                    <div class="field-row">
+                      <Field name="end_date" label="Ende: Datum (optional)" type="date" value={v('end_date')} error={errors.end_local} />
+                      <Field name="end_time" label="Ende: Uhrzeit (optional)" type="time" value={v('end_time')} />
+                    </div>
+                    <Field name="timezone" label="Zeitzone" value={v('timezone')} error={errors.timezone} />
+                  </fieldset>
+                  <fieldset>
+                    <legend>Ort</legend>
+                    <Field name="location_name" label="Ortsname (optional)" value={v('location_name')} maxlength="200" error={errors.location_name} />
+                    <Field name="address.street" label="Straße und Hausnummer" value={v('address.street')} />
+                    <div class="field-row">
+                      <Field name="address.postal_code" label="PLZ" inputmode="numeric" value={v('address.postal_code')} error={errors['address.postal_code']} />
+                      <Field name="address.locality" label="Ort" value={v('address.locality')} />
+                    </div>
+                    <details open={!!errors.location}>
+                      <summary>Koordinaten</summary>
+                      <div class="field-row">
+                        <Field name="location.lat" label="Breite" inputmode="decimal" value={v('location.lat')} error={errors.location} />
+                        <Field name="location.lon" label="Länge" inputmode="decimal" value={v('location.lon')} />
+                      </div>
+                    </details>
+                  </fieldset>
+                </>
+              )}
+              {kind === 'note' && (
+                <fieldset>
+                  <legend>Mitteilung</legend>
+                  <Field name="content" label="Text" as="textarea" rows="10" value={v('content')} required error={errors.content} hint="Höchstens 500 Zeichen." />
+                </fieldset>
+              )}
+              {!kind && <p class="notice">Ist das ein Termin oder eine Mitteilung? Wähle oben die Art, um den Eintrag zu bearbeiten.</p>}
+              <div class="actions">
+                {/* First button = Enter key: must not publish. */}
+                {kind && <button class="btn ghost" type="submit" name="_action" value="save">Entwurf speichern</button>}
+                {kind && <button class="btn ghost" type="submit" name="_action" value="approve">Nur freigeben</button>}
+                {kind && <button class="btn" type="submit" name="_action" value="publish">Veröffentlichen</button>}
+                <button class="btn ghost" type="submit" name="_action" value="ignore">Ignorieren</button>
+              </div>
+            </form>
+          </>
+        )}
+      </div>
+
+      <aside class="panel" aria-labelledby="original">
+        <h2 id="original">Im Feed</h2>
+        <h3>{item.title}</h3>
+        <div class="prose" set:html={item.content_html} />
+        <dl>
+          {item.source_published_at && <><dt>Erschienen</dt><dd>{instantDay(item.source_published_at, site.zone)}</dd></>}
+          {item.categories.length > 0 && <><dt>Kategorien</dt><dd>{item.categories.join(', ')}</dd></>}
+        </dl>
+        {original && <p><a href={original} rel="noopener noreferrer">Original ansehen</a></p>}
+      </aside>
+    </div>
+  </FeedShell>
+)}

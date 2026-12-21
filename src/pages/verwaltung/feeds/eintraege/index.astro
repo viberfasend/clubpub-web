@@ -1,0 +1,65 @@
+---
+// Spec: §5.16 Review queue
+import ErrorView from '../../../../components/ErrorView.astro';
+import FeedShell from '../../../../components/FeedShell.astro';
+import Pagination from '../../../../components/Pagination.astro';
+import { feedPage } from '../../../../lib/feed-page';
+import { ITEM_STATUS, KIND, draftKind, fieldLabel } from '../../../../lib/feeds';
+import { takeFlash } from '../../../../lib/flash';
+import { instantDay } from '../../../../lib/format';
+import { fieldMessage } from '../../../../lib/i18n/errors';
+import { load, listQuery } from '../../../../lib/load';
+
+const page = await feedPage(Astro);
+if (page instanceof Response) return page;
+const { client, site } = page;
+const PER_PAGE = 20;
+const search = Astro.url.searchParams;
+const wanted = search.get('status') ?? '';
+const status = Object.hasOwn(ITEM_STATUS, wanted) ? wanted : 'pending';
+const sourceId = search.get('source_id') || undefined;
+const query = { status, ...(sourceId ? { source_id: sourceId } : {}) };
+const number = listQuery(search).page;
+const items = page.error ? undefined : await load(client.GET('/api/v1/me/feed-items', {
+  params: { query: { ...query, page: number, per_page: PER_PAGE } },
+}));
+const error = page.error ?? items?.error;
+const list = items?.data;
+const flash = error ? undefined : takeFlash(Astro.cookies);
+const back: [string, string] = sourceId ? [`/verwaltung/feeds/${encodeURIComponent(sourceId)}`, 'Feed'] : ['/verwaltung/feeds', 'Feeds'];
+---
+{error || !site.instance || !list ? <ErrorView error={error ?? { status: 500, error: 'internal' }} /> : (
+  <FeedShell title="Einträge prüfen" site={site.instance.name} theme={site.theme} back={back} flash={flash}>
+    <nav class="tabs" aria-label="Status">
+      {Object.entries(ITEM_STATUS).map(([key, label]) => (
+        <a href={`?${new URLSearchParams({ ...query, status: key })}`} aria-current={key === status ? 'page' : undefined}>{label}</a>
+      ))}
+    </nav>
+    {list.items.length === 0 ? <p class="panel">Keine Einträge in dieser Ansicht.</p> : (
+      <ul class="list">
+        {list.items.map((i) => {
+          const kind = draftKind(i);
+          return (
+            <li class="panel row">
+              <div>
+                <strong>{i.title || 'Ohne Titel'}</strong>
+                <p class="muted">
+                  {kind ? KIND[kind] : 'Art offen'}
+                  {i.source_published_at && ` · im Feed seit ${instantDay(i.source_published_at, site.zone)}`}
+                  {i.object_uuid && i.status !== 'published' && ' · Änderung an Veröffentlichtem'}
+                </p>
+                {['pending', 'failed'].includes(i.status) && i.validation_errors.map((e) => (
+                  <p class="problem">{fieldLabel(e.field)}: {fieldMessage(e.code)}</p>
+                ))}
+              </div>
+              <a class="btn ghost small" href={`/verwaltung/feeds/eintraege/${i.id}`} aria-label={`${i.status === "published" ? "Ansehen" : "Prüfen"}: ${i.title || 'Ohne Titel'}`}>
+                {i.status === 'published' ? 'Ansehen' : 'Prüfen'}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    )}
+    <Pagination page={number} perPage={PER_PAGE} total={list.total} query={query} />
+  </FeedShell>
+)}

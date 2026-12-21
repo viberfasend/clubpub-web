@@ -85,6 +85,12 @@ const statusLabels: Record<string, string> = {
               <h2>Mitteilungen</h2>
               <p>Kurze Nachrichten an deine Follower im Fediverse.</p>
             </a>
+            {site.instance.feeds?.enabled && (
+              <a class="panel quick-link" href="/verwaltung/feeds">
+                <h2>Feeds</h2>
+                <p>Termine und Neuigkeiten von deiner Website übernehmen.</p>
+              </a>
+            )}
             <a class="panel quick-link" href="/verwaltung/passwort">
               <h2>Passwort</h2>
               <p>Passwort ändern und Sitzungen verwalten.</p>

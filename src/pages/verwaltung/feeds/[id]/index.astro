@@ -1,0 +1,136 @@
+---
+// Spec: §5.16 One feed source: health, preview, activation, deletion
+import ErrorSummary from '../../../../components/ErrorSummary.astro';
+import ErrorView from '../../../../components/ErrorView.astro';
+import FeedShell from '../../../../components/FeedShell.astro';
+import { backendFor, type ApiError } from '../../../../lib/api';
+import { attempt, feedPage } from '../../../../lib/feed-page';
+import {
+  KIND, POLICY, PREVIEW_LIMIT, PREVIEW_TIMEOUT_MS, SOURCE_STATUS, intervalLabel, startsAtPublication,
+} from '../../../../lib/feeds';
+import { setFlash, takeFlash } from '../../../../lib/flash';
+import { instantTime } from '../../../../lib/format';
+import { fieldMessage } from '../../../../lib/i18n/errors';
+
+const page = await feedPage(Astro);
+if (page instanceof Response) return page;
+const { client, site } = page;
+const id = Astro.params.id!;
+const params = { path: { id } };
+const self = `/verwaltung/feeds/${id}`;
+const queue = `/verwaltung/feeds/eintraege?source_id=${encodeURIComponent(id)}`;
+
+let error: ApiError | undefined;
+if (!page.error && Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = form.get('_action');
+  if (action === 'preview') {
+    const slow = backendFor(Astro, PREVIEW_TIMEOUT_MS).api;
+    ({ error } = await attempt(slow.POST('/api/v1/me/feed-sources/{id}/preview', { params, body: { limit: PREVIEW_LIMIT } })));
+    if (!error) {
+      setFlash(Astro.cookies, 'feed_previewed');
+      return Astro.redirect(queue, 303);
+    }
+  } else if (action === 'activate') {
+    const existing = String(form.get('existing') ?? '');
+    ({ error } = await attempt(client.POST('/api/v1/me/feed-sources/{id}/activate', { params, body: { existing } })));
+    if (!error) {
+      setFlash(Astro.cookies, 'feed_activated');
+      return Astro.redirect(self, 303);
+    }
+  } else if (action === 'delete') {
+    ({ error } = await attempt(client.DELETE('/api/v1/me/feed-sources/{id}', { params })));
+    if (!error || error.status === 404) {
+      setFlash(Astro.cookies, 'feed_deleted');
+      return Astro.redirect('/verwaltung/feeds', 303);
+    }
+  } else {
+    error = { status: 400, error: 'invalid_parameter', message: '', fields: {} };
+  }
+  Astro.response.status = error.status;
+}
+
+// After the action: a failed preview records its error on the source.
+const source = page.error ? undefined : await attempt(client.GET('/api/v1/me/feed-sources/{id}', { params }));
+const loadError = page.error ?? source?.error;
+const s = source?.data;
+const confirmDelete = Astro.url.searchParams.get('confirm') === 'delete';
+const flash = loadError ? undefined : takeFlash(Astro.cookies);
+const when = (t?: string | null) => (t ? instantTime(t, site.zone) : 'noch nie');
+const existing = [
+  ['skip', 'Überspringen', 'Nur was ab jetzt neu im Feed erscheint, wird übernommen. Auch schon Freigegebenes wird verworfen.'],
+  ['review', 'Zum Prüfen liegen lassen', 'Du entscheidest später über jeden Eintrag.'],
+  ['publish_approved', 'Freigegebene jetzt veröffentlichen', `Das betrifft ${s?.approved_count ?? 0} freigegebene Einträge. Alle anderen bleiben zum Prüfen liegen.`],
+] as const;
+---
+{loadError || !site.instance || !s ? <ErrorView error={loadError ?? { status: 500, error: 'internal' }} /> : (
+  <FeedShell title="Feed" site={site.instance.name} theme={site.theme} back={['/verwaltung/feeds', 'Feeds']} flash={flash}>
+    <p slot="lead" class="lead" style="overflow-wrap: anywhere">{s.url}</p>
+    {error && <ErrorSummary error={error} labels={{ existing: 'Vorhandene Einträge' }} targets={{ existing: 'existing-skip' }} />}
+
+    {confirmDelete ? (
+      <div class="panel">
+        <h2>Feed wirklich entfernen?</h2>
+        <p>Der Feed wird nicht mehr abgerufen, offene Entwürfe werden gelöscht. Bereits veröffentlichte Termine und Mitteilungen bleiben bestehen.</p>
+        <form method="post" action={self} class="actions">
+          <button class="btn danger" type="submit" name="_action" value="delete">Feed entfernen</button>
+          <a class="btn ghost" href={self}>Abbrechen</a>
+        </form>
+      </div>
+    ) : (
+      <>
+        <section class="panel" aria-labelledby="status">
+          <h2 id="status">Status</h2>
+          <p><span class={`badge ${s.status}`}>{SOURCE_STATUS[s.status] ?? s.status}</span></p>
+          {s.last_error && <p class="problem">{fieldMessage(s.last_error.code)} ({when(s.last_error.at)})</p>}
+          <dl>
+            <dt>Letzter Abruf</dt><dd>{when(s.last_polled_at)}</dd>
+            <dt>Zuletzt erfolgreich</dt><dd>{when(s.last_success_at)}</dd>
+            <dt>Rhythmus</dt><dd>{intervalLabel(s.poll_interval_seconds)}</dd>
+            <dt>Voreinstellung</dt><dd>{KIND[s.default_kind] ?? s.default_kind}</dd>
+            <dt>Veröffentlichung</dt><dd>{POLICY[s.publish_policy] ?? s.publish_policy}</dd>
+            <dt>Einträge</dt><dd><a href={queue}>{s.pending_count} zu prüfen</a>, <a href={`${queue}&status=approved`}>{s.approved_count} freigegeben</a></dd>
+          </dl>
+          {startsAtPublication(s.mapping) && (
+            <p class="notice" style="margin-block-start: 1rem">Der Beginn eines Termins kommt aus dem Veröffentlichungsdatum. Das ist oft nicht der Tag der Veranstaltung – prüfe die Vorschau genau.</p>
+          )}
+          <p class="actions"><a class="btn ghost" href={`${self}/bearbeiten`}>Einstellungen ändern</a></p>
+        </section>
+
+        <section class="panel" aria-labelledby="vorschau">
+          <h2 id="vorschau">Vorschau</h2>
+          <p>Holt die neuesten {PREVIEW_LIMIT} Einträge als Entwürfe. Veröffentlicht wird dabei nichts.</p>
+          <form method="post" action={self}>
+            <button class="btn ghost" type="submit" name="_action" value="preview">Vorschau abrufen</button>
+          </form>
+        </section>
+
+        {s.status !== 'active' && (
+          <section class="panel" aria-labelledby="aktivieren">
+            <h2 id="aktivieren">Aktivieren</h2>
+            <p>
+              Ab dann wird der Feed regelmäßig abgerufen.
+              {s.publish_policy === 'automatic'
+                ? ' Eindeutige, vollständige neue Einträge werden ohne Rückfrage veröffentlicht.'
+                : ' Neue Einträge warten auf deine Freigabe.'}
+            </p>
+            <form method="post" action={self} class="wide">
+              <fieldset>
+                <legend>Was passiert mit vorhandenen Einträgen?</legend>
+                {existing.map(([value, label, hint]) => (
+                  <label class="check">
+                    <input type="radio" id={`existing-${value}`} name="existing" value={value} required />
+                    <span><strong>{label}</strong><br /><span class="muted">{hint}</span></span>
+                  </label>
+                ))}
+              </fieldset>
+              <div><button class="btn" type="submit" name="_action" value="activate">Feed aktivieren</button></div>
+            </form>
+          </section>
+        )}
+
+        <p style="margin-block-start: 2rem"><a href={`${self}?confirm=delete`}>Feed entfernen …</a></p>
+      </>
+    )}
+  </FeedShell>
+)}
