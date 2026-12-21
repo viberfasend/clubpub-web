@@ -7,16 +7,721 @@
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
     },
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "paths": {
+    "/api/v1/admin/audit-log": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "`GET /api/v1/admin/audit-log` – read-only, newest first, paged\n(§5.10.3).",
+        "description": "Spec: §5.10.3, §5.10.5",
+        "operationId": "audit_log",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_AuditEntry"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "club session",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/clubs": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "`GET /api/v1/admin/clubs?status=` – clubs by status (§5.10.3): `status`\none of `pending`, `active`, `suspended`, `rejected`, `deleted`, absent =\nall; newest first (`created_at` desc, then `id` desc); paging per\n§5.10.1.",
+        "description": "Spec: §5.10.3, §5.10.1",
+        "operationId": "clubs",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "pending, active, suspended, rejected, deleted; absent = all",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_AdminClub"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid status",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "club session",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/clubs/{id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "`GET /api/v1/admin/clubs/{id}` – club detail, `{id}` = `actor.id`,\nany status (§5.10.3); unknown id → `404`.",
+        "description": "Spec: §5.10.3, §5.10.5",
+        "operationId": "club_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "actor.id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminClub"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "club session",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "not found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "`DELETE /api/v1/admin/clubs/{id}` – club deletion, no body (§5.10.3,\n§5.10.5): `Delete{Group}`, purge, slug reserved (§5.11.5), audit entry.",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.5",
+        "operationId": "delete_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "actor.id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "deleted"
+          },
+          "404": {
+            "description": "not found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "409": {
+            "description": "invalid state",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/clubs/{id}/approve": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "`POST /api/v1/admin/clubs/{id}/approve` – no body (§5.10.5); via\n`domain::moderation` (§5.11.1 step 3: `pending` → `active` with\n`approved_at`, M-03 to the club, audit entry). `409 invalid_state`\noutside the state machine, `404` unknown id.",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.1, §5.11.7, §5.8 AC-19",
+        "operationId": "approve_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "actor.id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminClub"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "409": {
+            "description": "invalid state",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/clubs/{id}/reject": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "`POST /api/v1/admin/clubs/{id}/reject` – `{reason}` required, max 1000\n(§5.10.5); via `domain::moderation` (§5.11.1 step 4: `pending` →\n`rejected`, M-04 with the reason, data purged, slug released after 30\ndays, audit entry).",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.1, §5.11.7, §5.8 AC-19",
+        "operationId": "reject_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "actor.id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminClub"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "409": {
+            "description": "invalid state",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "reason required/too long",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/clubs/{id}/suspend": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "`POST /api/v1/admin/clubs/{id}/suspend` – via `domain::moderation`\n(§5.11.5: `active` → `suspended`, reason in `status_reason`, audit\nentry). `409 invalid_state` outside the state machine, `404` unknown id.",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.5",
+        "operationId": "suspend_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "actor.id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminClub"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "409": {
+            "description": "invalid state",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "reason required/too long",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/clubs/{id}/unsuspend": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "`POST /api/v1/admin/clubs/{id}/unsuspend` – no body (§5.10.5); via\n`domain::moderation` (`suspended` → `active`, audit entry).",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.5",
+        "operationId": "unsuspend_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "actor.id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminClub"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "409": {
+            "description": "invalid state",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/domain-blocks": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "`GET /api/v1/admin/domain-blocks` – all blocked domains, sorted by\ndomain, paged (§5.10.3).",
+        "description": "Spec: §5.10.3, §5.10.1",
+        "operationId": "domain_blocks",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_DomainBlockView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "club session",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "`POST /api/v1/admin/domain-blocks` – blocks a domain via\n`domain::moderation` (§5.11.5: inbound `403`, pending jobs failed,\nfollowers and inbox items removed, audit entry); `created_by` = the\nadmin (§5.10.5). Already blocked → `409 invalid_state`.",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.5",
+        "operationId": "create_domain_block",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainBlockView"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already blocked",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "validation",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/domain-blocks/{domain}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "`DELETE /api/v1/admin/domain-blocks/{domain}` – removes the block, no\nbody (§5.10.3, §5.11.5: unblocking restores nothing); audit entry;\nunknown domain → `404`.",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.5",
+        "operationId": "delete_domain_block",
+        "parameters": [
+          {
+            "name": "domain",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "unblocked"
+          },
+          "404": {
+            "description": "not found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "not a plain host name",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/hosts": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "`GET /api/v1/admin/hosts` – `host_health` entries sorted by domain,\npaged, with `pending_jobs` (§5.10.3, §5.10.5).",
+        "description": "Spec: §5.10.3, §5.10.5",
+        "operationId": "hosts",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_HostHealthView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "club session",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/stats": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "`GET /api/v1/admin/stats` – pending clubs, open reports, failing hosts\n(§5.10.3, §5.10.5). `open_reports` is `0` until reports exist (#29).",
+        "description": "Spec: §5.10.3, §5.10.5",
+        "operationId": "stats",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStats"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "club session",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
           "auth"
         ],
-        "summary": "`POST /api/v1/auth/login` – uniform failures for unknown email and wrong\npassword (dummy hash, §5.11.2); `403 email_not_verified` only after the\npassword is correct; lockout → `429 rate_limited` with `Retry-After`.\nSets the `__Host-session` cookie and answers `200 Me`.",
-        "description": "Spec: §5.10.3, §5.10.5, §5.11.2, §5.8 AC-20",
+        "summary": "`POST /api/v1/auth/login` – uniform failures for unknown email and wrong\npassword (dummy hash, §5.11.2); `403 email_not_verified` only after the\npassword is correct; lockout → `429 rate_limited` with `Retry-After`.\nSets the `__Host-session` cookie and answers `200 Me`. Admin logins write\n`audit_log` entries: `admin login` on success, `failed admin login` on a\nfailed attempt on an admin account (§5.11.5).",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.2, §5.11.5, §5.8 AC-20",
         "operationId": "login",
         "requestBody": {
           "content": {
@@ -110,6 +815,169 @@
           },
           "401": {
             "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password/forgot": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`POST /api/v1/auth/password/forgot` – always `202` (§5.10.5), for known\nand unknown addresses alike (§5.11.2: never reveal whether an email is\nregistered); reset requests are limited to 3 per address per hour\n(§5.11.2). For a known address a `reset_password` token (1 h, §5.11.2)\nis created and M-07 (§5.11.7) is queued in the same transaction; for an\nunknown address nothing is stored and no mail goes out (§5.11.7).",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.2, §5.11.7, §5.8 AC-31",
+        "operationId": "password_forgot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordForgotInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "always, known or unknown address"
+          },
+          "429": {
+            "description": "3 requests per address per hour",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password/reset": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`POST /api/v1/auth/password/reset` – `{token, password}` (§5.10.5):\nthe token is single use and valid 1 h (§5.11.2); a valid reset sets the\nnew password (policy §5.11.2), revokes **all** sessions and queues M-08\n(§5.11.7) in the same transaction; `204`.",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.2, §5.11.7, §5.8 AC-31",
+        "operationId": "password_reset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "password set, all sessions revoked"
+          },
+          "422": {
+            "description": "invalid or expired token, password policy",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`POST /api/v1/auth/register` (§5.11.1, §5.10.5): creates the `pending`\nclub (invisible everywhere, AC-19) with its account and a verification\ntoken (24 h, §5.11.2) and queues M-01 in the same transaction (ADR 0019).\n`201 {status: \"pending\"}` – also when the email is already registered\n(nothing stored, M-12 to that address, §5.11.7 throttle) or the honeypot\nis filled (nothing stored, no mail). `403 registration_closed` when\nregistration is disabled; `429 rate_limited` from the 4th registration\nper IP per hour (§5.11.2); `429 pending_limit_reached` at 50 verified\npending clubs (§5.11.1 step 2). Addresses outside the region are flagged\nfor the admin, not refused (§5.11.1, §5.10.5 `flags`).",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.1, §5.11.2, §5.11.7, §5.8 AC-19",
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "registered (pending)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterOutput"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "registration closed",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "validation failed",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "429": {
+            "description": "rate limited or pending limit reached",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/verify-email": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`POST /api/v1/auth/verify-email` – `{token}` (§5.10.5): a\n`change_email` token sets the new address (§5.10.5) and queues M-09\n(§5.11.7) to the old one in the same transaction; a `verify_email`\ntoken sets `email_verified_at` and notifies the admin (M-02, §5.11.1\nstep 2, with the §5.10.5 `flags`); `204`.",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.1, §5.11.7, §5.8 AC-19, AC-31",
+        "operationId": "verify_email",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyEmailInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "verified"
+          },
+          "409": {
+            "description": "new address taken meanwhile",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "invalid or expired token",
             "content": {
               "application/json": {
                 "schema": {}
@@ -239,6 +1107,47 @@
           },
           "422": {
             "description": "validation",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/email": {
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`PUT /api/v1/me/email` – `{email, password}` (§5.10.5): `202` always\nafter a correct password. A `change_email` token (24 h, §5.11.2) is\ncreated and M-01 (§5.11.7) goes to the new address in the same\ntransaction; the old address stays until the new one is verified\n(`POST /auth/verify-email`, then M-09). If the new address is already\nregistered, M-12 (§5.11.7, at most one per address per 24 h) goes to it\nand nothing changes (§5.10.5).",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.2, §5.11.7, §5.8 AC-31",
+        "operationId": "change_email",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "M-01 queued to the new address (or M-12 if taken)"
+          },
+          "401": {
+            "description": "wrong password",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "invalid email address",
             "content": {
               "application/json": {
                 "schema": {}
@@ -563,7 +1472,7 @@
         "tags": [
           "me"
         ],
-        "summary": "`GET /api/v1/me/export` – one JSON document with the account, the club\nprofile, all events and notes (plain-text source and generated HTML) and\nthe follower count; follower URIs are not exported (third-party data,\n§5.13.2). At most once per hour per account → else `429`.",
+        "summary": "`GET /api/v1/me/export` – one JSON document with the account, the club\nprofile, all events and notes (plain-text source and generated HTML),\nthe follower count and the inbox items (§5.13.2); follower URIs are not\nexported (third-party data). At most once per hour per account → else\n`429`.",
         "description": "Spec: §5.10.3, §5.13.2",
         "operationId": "export",
         "responses": {
@@ -577,6 +1486,846 @@
           },
           "429": {
             "description": "at most once per hour",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/feed-items": {
+      "get": {
+        "tags": [
+          "feeds"
+        ],
+        "summary": "`GET /api/v1/me/feed-items` – paged drafts, newest source update first.",
+        "description": "Spec: §5.15.6, §5.10.1",
+        "operationId": "list_feed_items",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_FeedItemJson"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "feeds disabled",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/feed-items/{id}": {
+      "get": {
+        "tags": [
+          "feeds"
+        ],
+        "summary": "`GET /api/v1/me/feed-items/{id}` – one draft.",
+        "description": "Spec: §5.15.6",
+        "operationId": "get_feed_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedItemJson"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "feeds"
+        ],
+        "summary": "`PATCH /api/v1/me/feed-items/{id}` – the owner's review (§5.15.6). The\nowner's `event`/`note` replaces the draft and sets\n`classification_source = manual`; `approved` requires a complete valid\ndraft, else `422` with the field codes. An optional `content_hash` that\nno longer matches → `422` with `content_hash: stale_draft`.",
+        "description": "Spec: §5.15.6, §5.15.3, §5.15.5",
+        "operationId": "patch_feed_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedItemJson"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "club_suspended",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/feed-items/{id}/publish": {
+      "post": {
+        "tags": [
+          "feeds"
+        ],
+        "summary": "`POST /api/v1/me/feed-items/{id}/publish` – publishes an `approved` item\nthrough the same publisher and transaction as the worker (§5.15.5);\n`201` for a new object, `200` for an update. Any other status →\n`409 invalid_state`.",
+        "description": "Spec: §5.15.6, §5.15.5",
+        "operationId": "publish_feed_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedItemJson"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedItemJson"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "club_suspended",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "409": {
+            "description": "invalid_state",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/feed-sources": {
+      "get": {
+        "tags": [
+          "feeds"
+        ],
+        "summary": "`GET /api/v1/me/feed-sources` – paged list of the own club's sources.",
+        "description": "Spec: §5.15.6, §5.10.1",
+        "operationId": "list_feed_sources",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_FeedSourceJson"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "feeds disabled",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "feeds"
+        ],
+        "summary": "`POST /api/v1/me/feed-sources` – creates a `pending` source; it does not\nfetch (§5.15.3). More sources than `[feeds] max_sources_per_club` →\n`409 invalid_state`.",
+        "description": "Spec: §5.15.6, §5.15.3, §5.15.7",
+        "operationId": "create_feed_source",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedSourceJson"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "club_suspended",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "409": {
+            "description": "invalid_state",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/feed-sources/{id}": {
+      "get": {
+        "tags": [
+          "feeds"
+        ],
+        "summary": "`GET /api/v1/me/feed-sources/{id}` – one source.",
+        "description": "Spec: §5.15.6",
+        "operationId": "get_feed_source",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedSourceJson"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "feeds"
+        ],
+        "summary": "`DELETE /api/v1/me/feed-sources/{id}` – deletes the source; published\nobjects are kept (§5.15.5).",
+        "description": "Spec: §5.15.6, §5.15.5",
+        "operationId": "delete_feed_source",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "deleted"
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "club_suspended",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "feeds"
+        ],
+        "summary": "`PATCH /api/v1/me/feed-sources/{id}` – merges the patch over the stored\nconfiguration and returns the source to `pending` (§5.15.6).",
+        "description": "Spec: §5.15.6, §5.10.1",
+        "operationId": "patch_feed_source",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedSourceJson"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "club_suspended",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/feed-sources/{id}/activate": {
+      "post": {
+        "tags": [
+          "feeds"
+        ],
+        "summary": "`POST /api/v1/me/feed-sources/{id}/activate` – applies the baseline\npolicy, then activates the source and enqueues its first poll in one\ntransaction (§5.15.3). `publish_approved` publishes the approved items one\nby one first, so no huge transaction is held and a repeated call after a\ncrash is safe (published items are no longer `approved`). An `active`\nsource → `409 invalid_state`.",
+        "description": "Spec: §5.15.6, §5.15.3, §5.15.5",
+        "operationId": "activate_feed_source",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedSourceJson"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "club_suspended",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "409": {
+            "description": "invalid_state",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/feed-sources/{id}/preview": {
+      "post": {
+        "tags": [
+          "feeds"
+        ],
+        "summary": "`POST /api/v1/me/feed-sources/{id}/preview` – fetches without conditional\nheaders, parses and imports the drafts; never publishes or activates\n(§5.15.3). A fetch/parse failure answers `422 validation_failed` with\n`fields.url` = the code and records the code on the source without\nchanging its status. At most one preview per source every 10 s (in\nmemory), else `429` with `Retry-After`.",
+        "description": "Spec: §5.15.6, §5.15.3, §5.15.4",
+        "operationId": "preview_feed_source",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FeedItemJson"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "club_suspended",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/inbox": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`GET /api/v1/me/inbox?unread=true` – the own inbox items, newest first,\npaging like every list endpoint (§5.10.1). A suspended club may read\n(read-only, §5.10.3).",
+        "description": "Spec: §5.10.3, §5.10.5 Inbox item, §5.10.1",
+        "operationId": "me_inbox",
+        "parameters": [
+          {
+            "name": "unread",
+            "in": "query",
+            "description": "true = only unread",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_InboxItemJson"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/inbox/{id}": {
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`DELETE /api/v1/me/inbox/{id}` – `204`; the item is gone for the club\n(§5.13.2). A suspended club is read-only (`403 club_suspended`).",
+        "description": "Spec: §5.10.3, §5.13.2, §5.8 AC-23",
+        "operationId": "delete_me_inbox_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "deleted"
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "club_suspended",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "not found (also other clubs' items)",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`PATCH /api/v1/me/inbox/{id}` – mark read or unread. A suspended club is\nread-only (`403 club_suspended`, §5.10.3).",
+        "description": "Spec: §5.10.3, §5.10.5, §5.8 AC-23",
+        "operationId": "patch_me_inbox_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InboxItemPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxItemJson"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "club_suspended",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "not found (also other clubs' items)",
             "content": {
               "application/json": {
                 "schema": {}
@@ -715,6 +2464,86 @@
             }
           }
         }
+      },
+      "patch": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`PATCH /api/v1/me/notes/{uuid}` – `200` with `NoteOwn`; federates\n`Update{Note}` after the coalescing delay (§5.11.3).",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.3",
+        "operationId": "patch_me_note",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteOwn"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden / club_suspended",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "not found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "410": {
+            "description": "gone",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "validation",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/me/password": {
@@ -722,8 +2551,8 @@
         "tags": [
           "me"
         ],
-        "summary": "`PUT /api/v1/me/password` – verifies the current password, applies the\npassword policy to the new one (§5.11.2) and revokes all other sessions;\n`204`.",
-        "description": "Spec: §5.10.3, §5.10.5, §5.11.2",
+        "summary": "`PUT /api/v1/me/password` – verifies the current password, applies the\npassword policy to the new one (§5.11.2) and revokes all other sessions;\nM-08 (§5.11.7) is queued in the same transaction; `204`.",
+        "description": "Spec: §5.10.3, §5.10.5, §5.11.2, §5.11.7",
         "operationId": "change_password",
         "requestBody": {
           "content": {
@@ -761,8 +2590,8 @@
     "/api/v1/openapi.json": {
       "get": {
         "tags": [],
-        "summary": "`GET /api/v1/openapi.json` – the OpenAPI 3.1 document (AC-17).",
-        "description": "Spec: §5.10.1, §5.8 AC-17",
+        "summary": "`GET /api/v1/openapi.json` – the OpenAPI 3.1 document (AC-17). With\n`[feeds] enabled = false` the feed routes of §5.15.6 are omitted (they\nanswer `404 not_found`, §5.15.6).",
+        "description": "Spec: §5.10.1, §5.8 AC-17, §5.15.6",
         "operationId": "openapi_json",
         "responses": {
           "200": {
@@ -826,6 +2655,223 @@
             ]
           },
           "street": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AdminClub": {
+        "type": "object",
+        "description": "`AdminClub` (§5.10.5) = `ClubOwn` plus `id`, account and declaration\nfields and the `flags` of §5.11.1.\n\nSpec: §5.10.5",
+        "required": [
+          "id",
+          "slug",
+          "handle",
+          "name",
+          "ap_id",
+          "url",
+          "summary",
+          "summary_html",
+          "category",
+          "address",
+          "follower_count",
+          "upcoming_event_count",
+          "status",
+          "discoverable",
+          "created_at",
+          "declaration",
+          "declaration_version",
+          "terms_version",
+          "flags"
+        ],
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "ap_id": {
+            "type": "string"
+          },
+          "approved_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "declaration": {
+            "type": "string"
+          },
+          "declaration_version": {
+            "type": "string"
+          },
+          "declared_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "discoverable": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` for deleted clubs (their account is purged, §5.11.5)."
+          },
+          "email_verified_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "follower_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "legal_form": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Location"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "register_court": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "register_nr": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "status_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "summary_html": {
+            "type": "string"
+          },
+          "terms_version": {
+            "type": "string"
+          },
+          "upcoming_event_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "url": {
+            "type": "string"
+          },
+          "website": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AdminStats": {
+        "type": "object",
+        "description": "`AdminStats` (§5.10.5).\n\nSpec: §5.10.5",
+        "required": [
+          "pending_clubs",
+          "open_reports",
+          "failing_hosts"
+        ],
+        "properties": {
+          "failing_hosts": {
+            "type": "integer",
+            "format": "int64",
+            "description": "`host_health` rows with `consecutive_failures > 0` (§5.10.5)."
+          },
+          "open_reports": {
+            "type": "integer",
+            "format": "int64",
+            "description": "`0` until reports exist (§5.11.5, issue #29; the `report` table is\ncreated with the report form)."
+          },
+          "pending_clubs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AuditEntry": {
+        "type": "object",
+        "description": "`AuditEntry` view (§5.10.5): the entry with the account email resolved\n(`null` when the account was deleted, §5.3).\n\nSpec: §5.10.5, §5.3",
+        "required": [
+          "id",
+          "at",
+          "action",
+          "detail"
+        ],
+        "properties": {
+          "account_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "action": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "target": {
             "type": [
               "string",
               "null"
@@ -1093,6 +3139,57 @@
           }
         }
       },
+      "DomainBlockView": {
+        "type": "object",
+        "description": "`DomainBlock` view (§5.10.5): `created_by` shows the email of the\ncreating account (the column stores the account id as text; CLI entries\nshow `cli`).\n\nSpec: §5.10.5",
+        "required": [
+          "domain",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "domain": {
+            "type": "string"
+          },
+          "public_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "EmailChange": {
+        "type": "object",
+        "description": "`PUT /api/v1/me/email` body (§5.10.5).\n\nSpec: §5.10.5",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "EventLocation": {
         "type": "object",
         "description": "The `location` object of `EventPublic` with the club fallback applied\nand the sources marked (§5.10.5, §5.11.6).\n\nSpec: §5.10.5, §5.11.6",
@@ -1342,9 +3439,410 @@
           }
         }
       },
+      "FeedItemJson": {
+        "type": "object",
+        "description": "`FeedItem` (§5.15.6). `event`/`note` are the stored drafts.\n\nSpec: §5.15.6",
+        "required": [
+          "id",
+          "source_id",
+          "external_id",
+          "identity_strong",
+          "title",
+          "content",
+          "content_html",
+          "categories",
+          "content_hash",
+          "suggested_kind",
+          "classification_source",
+          "status",
+          "validation_errors",
+          "first_seen_at",
+          "last_seen_at"
+        ],
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "classification_source": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "content_hash": {
+            "type": "string"
+          },
+          "content_html": {
+            "type": "string"
+          },
+          "event": {},
+          "external_id": {
+            "type": "string"
+          },
+          "first_seen_at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "identity_strong": {
+            "type": "boolean"
+          },
+          "last_seen_at": {
+            "type": "string"
+          },
+          "note": {},
+          "object_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "object_uuid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewed_kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "source_published_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_updated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "suggested_kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "validation_errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldIssueJson"
+            }
+          }
+        }
+      },
+      "FeedSourceJson": {
+        "type": "object",
+        "description": "`FeedSource` (§5.15.6). Never contains `etag`, `last_modified`,\n`url_hash` or internal errors.\n\nSpec: §5.15.6",
+        "required": [
+          "id",
+          "url",
+          "status",
+          "default_kind",
+          "publish_policy",
+          "mapping",
+          "poll_interval_seconds",
+          "ai_assistance",
+          "terms_version",
+          "consecutive_failures",
+          "pending_count",
+          "approved_count",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "ai_assistance": {
+            "type": "boolean"
+          },
+          "approved_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "consecutive_failures": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "default_kind": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LastErrorJson"
+              }
+            ]
+          },
+          "last_polled_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_success_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mapping": {},
+          "pending_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "poll_interval_seconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "publish_policy": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "terms_version": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "FeedsPublic": {
+        "type": "object",
+        "description": "The `feeds` part of `GET /api/v1/instance` (§5.10.3, §5.15.6): whether\nthe deterministic import is available and how many sources a club may\nconfigure. The `ai` part follows with §5.15.8 (Q-12 review open).\n\nSpec: §5.10.3, §5.15.6, §5.15.7",
+        "required": [
+          "enabled",
+          "max_sources_per_club"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "max_sources_per_club": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "FieldIssueJson": {
+        "type": "object",
+        "description": "A `{field, code}` issue in API responses (§5.15.6 `validation_errors`).\n\nSpec: §5.15.6",
+        "required": [
+          "field",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          }
+        }
+      },
+      "HostHealthView": {
+        "type": "object",
+        "description": "`HostHealth` view (§5.10.5): all `host_health` columns plus\n`pending_jobs` (count of `delivery_job` rows with `status = 'pending'`\nfor the host).\n\nSpec: §5.10.5",
+        "required": [
+          "domain",
+          "consecutive_failures",
+          "probe_count",
+          "pending_jobs"
+        ],
+        "properties": {
+          "consecutive_failures": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "first_failure_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_success_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_probe_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pending_jobs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "probe_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unavailable_since": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "InReplyTo": {
+        "type": "object",
+        "description": "`in_reply_to` of an inbox item (§5.10.5): the own event or note the\nremote Note replied to, `{type, uuid, name?}`.\n\nSpec: §5.10.5 Inbox item",
+        "required": [
+          "type",
+          "uuid"
+        ],
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "type": "string"
+          },
+          "uuid": {
+            "type": "string"
+          }
+        }
+      },
+      "InboxAuthor": {
+        "type": "object",
+        "description": "The `author` of an inbox item (§5.10.5): from `remote_actor`, name as\nplain text; `url` is omitted (the cache stores no remote `url`).\n\nSpec: §5.10.5 Inbox item",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "handle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "InboxItemJson": {
+        "type": "object",
+        "description": "`InboxItemJson` – the inbox item payload of §5.10.5.\n\nSpec: §5.10.5 Inbox item",
+        "required": [
+          "id",
+          "kind",
+          "private",
+          "read",
+          "received_at",
+          "author",
+          "object_id",
+          "content_html"
+        ],
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/InboxAuthor"
+          },
+          "content_html": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "in_reply_to": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/InReplyTo"
+              }
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "object_id": {
+            "type": "string"
+          },
+          "object_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "private": {
+            "type": "boolean"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "received_at": {
+            "type": "string"
+          }
+        }
+      },
+      "InboxItemPatch": {
+        "type": "object",
+        "description": "`InboxItemPatch` (§5.10.5): `{read: bool}`.\n\nSpec: §5.10.5 Inbox item",
+        "required": [
+          "read"
+        ],
+        "properties": {
+          "read": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "InstancePublic": {
         "type": "object",
-        "description": "`GET /api/v1/instance` – instance metadata (§5.10.3): name,\ndescription, domain, region, `bbox`, `registration_open`, legal data\nfrom `[legal]` (added in phase C), `smtp_enabled`, and the self-declaration\n(`{version, text}`; until `[legal] declaration_path` exists, the\nbuilt-in text of the instance locale, §5.11.1).\n\nSpec: §5.10.3, §5.10.5, §5.11.1, §5.14",
+        "description": "`GET /api/v1/instance` – instance metadata (§5.10.3): name,\ndescription, domain, region, `bbox`, `registration_open`, legal data\nfrom `[legal]` (added in phase C), `smtp_enabled`, and the self-declaration\n(`{version, text}`, §5.11.1).\n\nSpec: §5.10.3, §5.10.5, §5.11.1, §5.14",
         "required": [
           "name",
           "description",
@@ -1353,6 +3851,7 @@
           "language",
           "timezone",
           "smtp_enabled",
+          "feeds",
           "declaration"
         ],
         "properties": {
@@ -1375,6 +3874,9 @@
           "domain": {
             "type": "string"
           },
+          "feeds": {
+            "$ref": "#/components/schemas/FeedsPublic"
+          },
           "language": {
             "type": "string"
           },
@@ -1395,6 +3897,22 @@
             "type": "boolean"
           },
           "timezone": {
+            "type": "string"
+          }
+        }
+      },
+      "LastErrorJson": {
+        "type": "object",
+        "description": "The `last_error` object of a source (§5.15.6 `FeedSource`).\n\nSpec: §5.15.6",
+        "required": [
+          "code",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "code": {
             "type": "string"
           }
         }
@@ -1538,6 +4056,7 @@
           "content",
           "content_html",
           "published",
+          "sequence",
           "likes_count",
           "announces_count"
         ],
@@ -1565,6 +4084,16 @@
           "published": {
             "type": "string"
           },
+          "sequence": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updated": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "url": {
             "type": "string"
           },
@@ -1572,6 +4101,19 @@
             "type": "string"
           }
         }
+      },
+      "NotePatch": {
+        "type": "object",
+        "description": "Body of `PATCH /api/v1/me/notes/{uuid}`: `NoteInput` with an optional\n`content`.\n\nSpec: §5.10.5",
+        "properties": {
+          "content": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
       },
       "NotePublic": {
         "type": "object",
@@ -1607,11 +4149,333 @@
           "published": {
             "type": "string"
           },
+          "updated": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "url": {
             "type": "string"
           },
           "uuid": {
             "type": "string"
+          }
+        }
+      },
+      "Page_AdminClub": {
+        "type": "object",
+        "description": "Paged list response (§5.10.1): `{\"items\", \"page\", \"per_page\", \"total\"}`.\n\nSpec: §5.10.1",
+        "required": [
+          "items",
+          "page",
+          "per_page",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "`AdminClub` (§5.10.5) = `ClubOwn` plus `id`, account and declaration\nfields and the `flags` of §5.11.1.\n\nSpec: §5.10.5",
+              "required": [
+                "id",
+                "slug",
+                "handle",
+                "name",
+                "ap_id",
+                "url",
+                "summary",
+                "summary_html",
+                "category",
+                "address",
+                "follower_count",
+                "upcoming_event_count",
+                "status",
+                "discoverable",
+                "created_at",
+                "declaration",
+                "declaration_version",
+                "terms_version",
+                "flags"
+              ],
+              "properties": {
+                "address": {
+                  "$ref": "#/components/schemas/Address"
+                },
+                "ap_id": {
+                  "type": "string"
+                },
+                "approved_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "category": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "declaration": {
+                  "type": "string"
+                },
+                "declaration_version": {
+                  "type": "string"
+                },
+                "declared_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "discoverable": {
+                  "type": "boolean"
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "`null` for deleted clubs (their account is purged, §5.11.5)."
+                },
+                "email_verified_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "flags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "follower_count": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "handle": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "legal_form": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "location": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Location"
+                    }
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "register_court": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "register_nr": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "status_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "summary_html": {
+                  "type": "string"
+                },
+                "terms_version": {
+                  "type": "string"
+                },
+                "upcoming_event_count": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "website": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "per_page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "Page_AuditEntry": {
+        "type": "object",
+        "description": "Paged list response (§5.10.1): `{\"items\", \"page\", \"per_page\", \"total\"}`.\n\nSpec: §5.10.1",
+        "required": [
+          "items",
+          "page",
+          "per_page",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "`AuditEntry` view (§5.10.5): the entry with the account email resolved\n(`null` when the account was deleted, §5.3).\n\nSpec: §5.10.5, §5.3",
+              "required": [
+                "id",
+                "at",
+                "action",
+                "detail"
+              ],
+              "properties": {
+                "account_email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "action": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "target": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "per_page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "Page_DomainBlockView": {
+        "type": "object",
+        "description": "Paged list response (§5.10.1): `{\"items\", \"page\", \"per_page\", \"total\"}`.\n\nSpec: §5.10.1",
+        "required": [
+          "items",
+          "page",
+          "per_page",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "`DomainBlock` view (§5.10.5): `created_by` shows the email of the\ncreating account (the column stores the account id as text; CLI entries\nshow `cli`).\n\nSpec: §5.10.5",
+              "required": [
+                "domain",
+                "created_at"
+              ],
+              "properties": {
+                "created_at": {
+                  "type": "string"
+                },
+                "created_by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "domain": {
+                  "type": "string"
+                },
+                "public_note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "per_page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },
@@ -1758,6 +4622,434 @@
           }
         }
       },
+      "Page_FeedItemJson": {
+        "type": "object",
+        "description": "Paged list response (§5.10.1): `{\"items\", \"page\", \"per_page\", \"total\"}`.\n\nSpec: §5.10.1",
+        "required": [
+          "items",
+          "page",
+          "per_page",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "`FeedItem` (§5.15.6). `event`/`note` are the stored drafts.\n\nSpec: §5.15.6",
+              "required": [
+                "id",
+                "source_id",
+                "external_id",
+                "identity_strong",
+                "title",
+                "content",
+                "content_html",
+                "categories",
+                "content_hash",
+                "suggested_kind",
+                "classification_source",
+                "status",
+                "validation_errors",
+                "first_seen_at",
+                "last_seen_at"
+              ],
+              "properties": {
+                "categories": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "classification_source": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "content_hash": {
+                  "type": "string"
+                },
+                "content_html": {
+                  "type": "string"
+                },
+                "event": {},
+                "external_id": {
+                  "type": "string"
+                },
+                "first_seen_at": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "identity_strong": {
+                  "type": "boolean"
+                },
+                "last_seen_at": {
+                  "type": "string"
+                },
+                "note": {},
+                "object_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "object_uuid": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reviewed_kind": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source_id": {
+                  "type": "string"
+                },
+                "source_published_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source_updated_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string"
+                },
+                "suggested_kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "validation_errors": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FieldIssueJson"
+                  }
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "per_page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "Page_FeedSourceJson": {
+        "type": "object",
+        "description": "Paged list response (§5.10.1): `{\"items\", \"page\", \"per_page\", \"total\"}`.\n\nSpec: §5.10.1",
+        "required": [
+          "items",
+          "page",
+          "per_page",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "`FeedSource` (§5.15.6). Never contains `etag`, `last_modified`,\n`url_hash` or internal errors.\n\nSpec: §5.15.6",
+              "required": [
+                "id",
+                "url",
+                "status",
+                "default_kind",
+                "publish_policy",
+                "mapping",
+                "poll_interval_seconds",
+                "ai_assistance",
+                "terms_version",
+                "consecutive_failures",
+                "pending_count",
+                "approved_count",
+                "created_at",
+                "updated_at"
+              ],
+              "properties": {
+                "ai_assistance": {
+                  "type": "boolean"
+                },
+                "approved_count": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "consecutive_failures": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "default_kind": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "last_error": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LastErrorJson"
+                    }
+                  ]
+                },
+                "last_polled_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "last_success_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "mapping": {},
+                "pending_count": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "poll_interval_seconds": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "publish_policy": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "terms_version": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "per_page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "Page_HostHealthView": {
+        "type": "object",
+        "description": "Paged list response (§5.10.1): `{\"items\", \"page\", \"per_page\", \"total\"}`.\n\nSpec: §5.10.1",
+        "required": [
+          "items",
+          "page",
+          "per_page",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "`HostHealth` view (§5.10.5): all `host_health` columns plus\n`pending_jobs` (count of `delivery_job` rows with `status = 'pending'`\nfor the host).\n\nSpec: §5.10.5",
+              "required": [
+                "domain",
+                "consecutive_failures",
+                "probe_count",
+                "pending_jobs"
+              ],
+              "properties": {
+                "consecutive_failures": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "domain": {
+                  "type": "string"
+                },
+                "first_failure_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "last_success_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "next_probe_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "pending_jobs": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "probe_count": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "unavailable_since": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "per_page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "Page_InboxItemJson": {
+        "type": "object",
+        "description": "Paged list response (§5.10.1): `{\"items\", \"page\", \"per_page\", \"total\"}`.\n\nSpec: §5.10.1",
+        "required": [
+          "items",
+          "page",
+          "per_page",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "`InboxItemJson` – the inbox item payload of §5.10.5.\n\nSpec: §5.10.5 Inbox item",
+              "required": [
+                "id",
+                "kind",
+                "private",
+                "read",
+                "received_at",
+                "author",
+                "object_id",
+                "content_html"
+              ],
+              "properties": {
+                "author": {
+                  "$ref": "#/components/schemas/InboxAuthor"
+                },
+                "content_html": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "in_reply_to": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/components/schemas/InReplyTo"
+                    }
+                  ]
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "object_id": {
+                  "type": "string"
+                },
+                "object_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "private": {
+                  "type": "boolean"
+                },
+                "read": {
+                  "type": "boolean"
+                },
+                "received_at": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "per_page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "Page_NoteOwn": {
         "type": "object",
         "description": "Paged list response (§5.10.1): `{\"items\", \"page\", \"per_page\", \"total\"}`.\n\nSpec: §5.10.1",
@@ -1781,6 +5073,7 @@
                 "content",
                 "content_html",
                 "published",
+                "sequence",
                 "likes_count",
                 "announces_count"
               ],
@@ -1807,6 +5100,16 @@
                 },
                 "published": {
                   "type": "string"
+                },
+                "sequence": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "updated": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "url": {
                   "type": "string"
@@ -1877,6 +5180,212 @@
             "type": "string"
           },
           "new": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PasswordForgotInput": {
+        "type": "object",
+        "description": "`POST /api/v1/auth/password/forgot` body (§5.10.5).\n\nSpec: §5.10.5",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PasswordResetInput": {
+        "type": "object",
+        "description": "`POST /api/v1/auth/password/reset` body (§5.10.5).\n\nSpec: §5.10.5",
+        "required": [
+          "token",
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RegisterAddressInput": {
+        "type": "object",
+        "description": "`address` part of [`RegisterInput`] (§5.10.5: all three fields required).\n\nSpec: §5.10.5, §5.11.1",
+        "properties": {
+          "locality": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "postal_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "street": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "RegisterInput": {
+        "type": "object",
+        "description": "`POST /api/v1/auth/register` body (§5.10.5). `website_url` is the\nhoneypot and must be empty; unknown fields → `400 unknown_field`.\n\nSpec: §5.10.5, §5.11.1",
+        "properties": {
+          "address": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RegisterAddressInput"
+              }
+            ]
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declaration_accepted": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "declaration_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "legal_form": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RegisterLocationInput"
+              }
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "register_court": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "register_nr": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "terms_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "website": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "website_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "RegisterLocationInput": {
+        "type": "object",
+        "description": "`location` part of [`RegisterInput`] (§5.10.5): `lat`/`lon`, both or\nnone (§5.11.6).\n\nSpec: §5.10.5, §5.11.6",
+        "properties": {
+          "lat": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "lon": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RegisterOutput": {
+        "type": "object",
+        "description": "Response of `POST /api/v1/auth/register` (§5.10.5): always\n`{status: \"pending\"}`.\n\nSpec: §5.10.5",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "VerifyEmailInput": {
+        "type": "object",
+        "description": "`POST /api/v1/auth/verify-email` body (§5.10.5).\n\nSpec: §5.10.5",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
             "type": "string"
           }
         },

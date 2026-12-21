@@ -4,6 +4,257 @@
  */
 
 export interface paths {
+    "/api/v1/admin/audit-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v1/admin/audit-log` – read-only, newest first, paged
+         *     (§5.10.3).
+         * @description Spec: §5.10.3, §5.10.5
+         */
+        get: operations["audit_log"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/clubs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v1/admin/clubs?status=` – clubs by status (§5.10.3): `status`
+         *     one of `pending`, `active`, `suspended`, `rejected`, `deleted`, absent =
+         *     all; newest first (`created_at` desc, then `id` desc); paging per
+         *     §5.10.1.
+         * @description Spec: §5.10.3, §5.10.1
+         */
+        get: operations["clubs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/clubs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v1/admin/clubs/{id}` – club detail, `{id}` = `actor.id`,
+         *     any status (§5.10.3); unknown id → `404`.
+         * @description Spec: §5.10.3, §5.10.5
+         */
+        get: operations["club_detail"];
+        put?: never;
+        post?: never;
+        /**
+         * `DELETE /api/v1/admin/clubs/{id}` – club deletion, no body (§5.10.3,
+         *     §5.10.5): `Delete{Group}`, purge, slug reserved (§5.11.5), audit entry.
+         * @description Spec: §5.10.3, §5.10.5, §5.11.5
+         */
+        delete: operations["delete_club"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/clubs/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * `POST /api/v1/admin/clubs/{id}/approve` – no body (§5.10.5); via
+         *     `domain::moderation` (§5.11.1 step 3: `pending` → `active` with
+         *     `approved_at`, M-03 to the club, audit entry). `409 invalid_state`
+         *     outside the state machine, `404` unknown id.
+         * @description Spec: §5.10.3, §5.10.5, §5.11.1, §5.11.7, §5.8 AC-19
+         */
+        post: operations["approve_club"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/clubs/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * `POST /api/v1/admin/clubs/{id}/reject` – `{reason}` required, max 1000
+         *     (§5.10.5); via `domain::moderation` (§5.11.1 step 4: `pending` →
+         *     `rejected`, M-04 with the reason, data purged, slug released after 30
+         *     days, audit entry).
+         * @description Spec: §5.10.3, §5.10.5, §5.11.1, §5.11.7, §5.8 AC-19
+         */
+        post: operations["reject_club"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/clubs/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * `POST /api/v1/admin/clubs/{id}/suspend` – via `domain::moderation`
+         *     (§5.11.5: `active` → `suspended`, reason in `status_reason`, audit
+         *     entry). `409 invalid_state` outside the state machine, `404` unknown id.
+         * @description Spec: §5.10.3, §5.10.5, §5.11.5
+         */
+        post: operations["suspend_club"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/clubs/{id}/unsuspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * `POST /api/v1/admin/clubs/{id}/unsuspend` – no body (§5.10.5); via
+         *     `domain::moderation` (`suspended` → `active`, audit entry).
+         * @description Spec: §5.10.3, §5.10.5, §5.11.5
+         */
+        post: operations["unsuspend_club"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/domain-blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v1/admin/domain-blocks` – all blocked domains, sorted by
+         *     domain, paged (§5.10.3).
+         * @description Spec: §5.10.3, §5.10.1
+         */
+        get: operations["domain_blocks"];
+        put?: never;
+        /**
+         * `POST /api/v1/admin/domain-blocks` – blocks a domain via
+         *     `domain::moderation` (§5.11.5: inbound `403`, pending jobs failed,
+         *     followers and inbox items removed, audit entry); `created_by` = the
+         *     admin (§5.10.5). Already blocked → `409 invalid_state`.
+         * @description Spec: §5.10.3, §5.10.5, §5.11.5
+         */
+        post: operations["create_domain_block"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/domain-blocks/{domain}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * `DELETE /api/v1/admin/domain-blocks/{domain}` – removes the block, no
+         *     body (§5.10.3, §5.11.5: unblocking restores nothing); audit entry;
+         *     unknown domain → `404`.
+         * @description Spec: §5.10.3, §5.10.5, §5.11.5
+         */
+        delete: operations["delete_domain_block"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/hosts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v1/admin/hosts` – `host_health` entries sorted by domain,
+         *     paged, with `pending_jobs` (§5.10.3, §5.10.5).
+         * @description Spec: §5.10.3, §5.10.5
+         */
+        get: operations["hosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v1/admin/stats` – pending clubs, open reports, failing hosts
+         *     (§5.10.3, §5.10.5). `open_reports` is `0` until reports exist (#29).
+         * @description Spec: §5.10.3, §5.10.5
+         */
+        get: operations["stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -17,8 +268,10 @@ export interface paths {
          * `POST /api/v1/auth/login` – uniform failures for unknown email and wrong
          *     password (dummy hash, §5.11.2); `403 email_not_verified` only after the
          *     password is correct; lockout → `429 rate_limited` with `Retry-After`.
-         *     Sets the `__Host-session` cookie and answers `200 Me`.
-         * @description Spec: §5.10.3, §5.10.5, §5.11.2, §5.8 AC-20
+         *     Sets the `__Host-session` cookie and answers `200 Me`. Admin logins write
+         *     `audit_log` entries: `admin login` on success, `failed admin login` on a
+         *     failed attempt on an admin account (§5.11.5).
+         * @description Spec: §5.10.3, §5.10.5, §5.11.2, §5.11.5, §5.8 AC-20
          */
         post: operations["login"];
         delete?: never;
@@ -63,6 +316,107 @@ export interface paths {
         get: operations["me"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * `POST /api/v1/auth/password/forgot` – always `202` (§5.10.5), for known
+         *     and unknown addresses alike (§5.11.2: never reveal whether an email is
+         *     registered); reset requests are limited to 3 per address per hour
+         *     (§5.11.2). For a known address a `reset_password` token (1 h, §5.11.2)
+         *     is created and M-07 (§5.11.7) is queued in the same transaction; for an
+         *     unknown address nothing is stored and no mail goes out (§5.11.7).
+         * @description Spec: §5.10.3, §5.10.5, §5.11.2, §5.11.7, §5.8 AC-31
+         */
+        post: operations["password_forgot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * `POST /api/v1/auth/password/reset` – `{token, password}` (§5.10.5):
+         *     the token is single use and valid 1 h (§5.11.2); a valid reset sets the
+         *     new password (policy §5.11.2), revokes **all** sessions and queues M-08
+         *     (§5.11.7) in the same transaction; `204`.
+         * @description Spec: §5.10.3, §5.10.5, §5.11.2, §5.11.7, §5.8 AC-31
+         */
+        post: operations["password_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * `POST /api/v1/auth/register` (§5.11.1, §5.10.5): creates the `pending`
+         *     club (invisible everywhere, AC-19) with its account and a verification
+         *     token (24 h, §5.11.2) and queues M-01 in the same transaction (ADR 0019).
+         *     `201 {status: "pending"}` – also when the email is already registered
+         *     (nothing stored, M-12 to that address, §5.11.7 throttle) or the honeypot
+         *     is filled (nothing stored, no mail). `403 registration_closed` when
+         *     registration is disabled; `429 rate_limited` from the 4th registration
+         *     per IP per hour (§5.11.2); `429 pending_limit_reached` at 50 verified
+         *     pending clubs (§5.11.1 step 2). Addresses outside the region are flagged
+         *     for the admin, not refused (§5.11.1, §5.10.5 `flags`).
+         * @description Spec: §5.10.3, §5.10.5, §5.11.1, §5.11.2, §5.11.7, §5.8 AC-19
+         */
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * `POST /api/v1/auth/verify-email` – `{token}` (§5.10.5): a
+         *     `change_email` token sets the new address (§5.10.5) and queues M-09
+         *     (§5.11.7) to the old one in the same transaction; a `verify_email`
+         *     token sets `email_verified_at` and notifies the admin (M-02, §5.11.1
+         *     step 2, with the §5.10.5 `flags`); `204`.
+         * @description Spec: §5.10.3, §5.10.5, §5.11.1, §5.11.7, §5.8 AC-19, AC-31
+         */
+        post: operations["verify_email"];
         delete?: never;
         options?: never;
         head?: never;
@@ -132,6 +486,32 @@ export interface paths {
          * @description Spec: §5.10.3, §5.10.5, §5.11.3
          */
         patch: operations["patch_club"];
+        trace?: never;
+    };
+    "/api/v1/me/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * `PUT /api/v1/me/email` – `{email, password}` (§5.10.5): `202` always
+         *     after a correct password. A `change_email` token (24 h, §5.11.2) is
+         *     created and M-01 (§5.11.7) goes to the new address in the same
+         *     transaction; the old address stays until the new one is verified
+         *     (`POST /auth/verify-email`, then M-09). If the new address is already
+         *     registered, M-12 (§5.11.7, at most one per address per 24 h) goes to it
+         *     and nothing changes (§5.10.5).
+         * @description Spec: §5.10.3, §5.10.5, §5.11.2, §5.11.7, §5.8 AC-31
+         */
+        put: operations["change_email"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/me/events": {
@@ -221,9 +601,10 @@ export interface paths {
         };
         /**
          * `GET /api/v1/me/export` – one JSON document with the account, the club
-         *     profile, all events and notes (plain-text source and generated HTML) and
-         *     the follower count; follower URIs are not exported (third-party data,
-         *     §5.13.2). At most once per hour per account → else `429`.
+         *     profile, all events and notes (plain-text source and generated HTML),
+         *     the follower count and the inbox items (§5.13.2); follower URIs are not
+         *     exported (third-party data). At most once per hour per account → else
+         *     `429`.
          * @description Spec: §5.10.3, §5.13.2
          */
         get: operations["export"];
@@ -233,6 +614,231 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/feed-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v1/me/feed-items` – paged drafts, newest source update first.
+         * @description Spec: §5.15.6, §5.10.1
+         */
+        get: operations["list_feed_items"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/feed-items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v1/me/feed-items/{id}` – one draft.
+         * @description Spec: §5.15.6
+         */
+        get: operations["get_feed_item"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * `PATCH /api/v1/me/feed-items/{id}` – the owner's review (§5.15.6). The
+         *     owner's `event`/`note` replaces the draft and sets
+         *     `classification_source = manual`; `approved` requires a complete valid
+         *     draft, else `422` with the field codes. An optional `content_hash` that
+         *     no longer matches → `422` with `content_hash: stale_draft`.
+         * @description Spec: §5.15.6, §5.15.3, §5.15.5
+         */
+        patch: operations["patch_feed_item"];
+        trace?: never;
+    };
+    "/api/v1/me/feed-items/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * `POST /api/v1/me/feed-items/{id}/publish` – publishes an `approved` item
+         *     through the same publisher and transaction as the worker (§5.15.5);
+         *     `201` for a new object, `200` for an update. Any other status →
+         *     `409 invalid_state`.
+         * @description Spec: §5.15.6, §5.15.5
+         */
+        post: operations["publish_feed_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/feed-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v1/me/feed-sources` – paged list of the own club's sources.
+         * @description Spec: §5.15.6, §5.10.1
+         */
+        get: operations["list_feed_sources"];
+        put?: never;
+        /**
+         * `POST /api/v1/me/feed-sources` – creates a `pending` source; it does not
+         *     fetch (§5.15.3). More sources than `[feeds] max_sources_per_club` →
+         *     `409 invalid_state`.
+         * @description Spec: §5.15.6, §5.15.3, §5.15.7
+         */
+        post: operations["create_feed_source"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/feed-sources/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v1/me/feed-sources/{id}` – one source.
+         * @description Spec: §5.15.6
+         */
+        get: operations["get_feed_source"];
+        put?: never;
+        post?: never;
+        /**
+         * `DELETE /api/v1/me/feed-sources/{id}` – deletes the source; published
+         *     objects are kept (§5.15.5).
+         * @description Spec: §5.15.6, §5.15.5
+         */
+        delete: operations["delete_feed_source"];
+        options?: never;
+        head?: never;
+        /**
+         * `PATCH /api/v1/me/feed-sources/{id}` – merges the patch over the stored
+         *     configuration and returns the source to `pending` (§5.15.6).
+         * @description Spec: §5.15.6, §5.10.1
+         */
+        patch: operations["patch_feed_source"];
+        trace?: never;
+    };
+    "/api/v1/me/feed-sources/{id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * `POST /api/v1/me/feed-sources/{id}/activate` – applies the baseline
+         *     policy, then activates the source and enqueues its first poll in one
+         *     transaction (§5.15.3). `publish_approved` publishes the approved items one
+         *     by one first, so no huge transaction is held and a repeated call after a
+         *     crash is safe (published items are no longer `approved`). An `active`
+         *     source → `409 invalid_state`.
+         * @description Spec: §5.15.6, §5.15.3, §5.15.5
+         */
+        post: operations["activate_feed_source"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/feed-sources/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * `POST /api/v1/me/feed-sources/{id}/preview` – fetches without conditional
+         *     headers, parses and imports the drafts; never publishes or activates
+         *     (§5.15.3). A fetch/parse failure answers `422 validation_failed` with
+         *     `fields.url` = the code and records the code on the source without
+         *     changing its status. At most one preview per source every 10 s (in
+         *     memory), else `429` with `Retry-After`.
+         * @description Spec: §5.15.6, §5.15.3, §5.15.4
+         */
+        post: operations["preview_feed_source"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v1/me/inbox?unread=true` – the own inbox items, newest first,
+         *     paging like every list endpoint (§5.10.1). A suspended club may read
+         *     (read-only, §5.10.3).
+         * @description Spec: §5.10.3, §5.10.5 Inbox item, §5.10.1
+         */
+        get: operations["me_inbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/inbox/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * `DELETE /api/v1/me/inbox/{id}` – `204`; the item is gone for the club
+         *     (§5.13.2). A suspended club is read-only (`403 club_suspended`).
+         * @description Spec: §5.10.3, §5.13.2, §5.8 AC-23
+         */
+        delete: operations["delete_me_inbox_item"];
+        options?: never;
+        head?: never;
+        /**
+         * `PATCH /api/v1/me/inbox/{id}` – mark read or unread. A suspended club is
+         *     read-only (`403 club_suspended`, §5.10.3).
+         * @description Spec: §5.10.3, §5.10.5, §5.8 AC-23
+         */
+        patch: operations["patch_me_inbox_item"];
         trace?: never;
     };
     "/api/v1/me/notes": {
@@ -277,7 +883,12 @@ export interface paths {
         delete: operations["delete_me_note"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * `PATCH /api/v1/me/notes/{uuid}` – `200` with `NoteOwn`; federates
+         *     `Update{Note}` after the coalescing delay (§5.11.3).
+         * @description Spec: §5.10.3, §5.10.5, §5.11.3
+         */
+        patch: operations["patch_me_note"];
         trace?: never;
     };
     "/api/v1/me/password": {
@@ -291,8 +902,8 @@ export interface paths {
         /**
          * `PUT /api/v1/me/password` – verifies the current password, applies the
          *     password policy to the new one (§5.11.2) and revokes all other sessions;
-         *     `204`.
-         * @description Spec: §5.10.3, §5.10.5, §5.11.2
+         *     M-08 (§5.11.7) is queued in the same transaction; `204`.
+         * @description Spec: §5.10.3, §5.10.5, §5.11.2, §5.11.7
          */
         put: operations["change_password"];
         post?: never;
@@ -310,8 +921,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * `GET /api/v1/openapi.json` – the OpenAPI 3.1 document (AC-17).
-         * @description Spec: §5.10.1, §5.8 AC-17
+         * `GET /api/v1/openapi.json` – the OpenAPI 3.1 document (AC-17). With
+         *     `[feeds] enabled = false` the feed routes of §5.15.6 are omitted (they
+         *     answer `404 not_found`, §5.15.6).
+         * @description Spec: §5.10.1, §5.8 AC-17, §5.15.6
          */
         get: operations["openapi_json"];
         put?: never;
@@ -356,6 +969,82 @@ export interface components {
             locality?: string | null;
             postal_code?: string | null;
             street?: string | null;
+        };
+        /**
+         * @description `AdminClub` (§5.10.5) = `ClubOwn` plus `id`, account and declaration
+         *     fields and the `flags` of §5.11.1.
+         *
+         *     Spec: §5.10.5
+         */
+        AdminClub: {
+            address: components["schemas"]["Address"];
+            ap_id: string;
+            approved_at?: string | null;
+            category: string;
+            created_at: string;
+            declaration: string;
+            declaration_version: string;
+            declared_at?: string | null;
+            discoverable: boolean;
+            /** @description `null` for deleted clubs (their account is purged, §5.11.5). */
+            email?: string | null;
+            email_verified_at?: string | null;
+            flags: string[];
+            /** Format: int64 */
+            follower_count: number;
+            handle: string;
+            /** Format: int64 */
+            id: number;
+            legal_form?: string | null;
+            location?: null | components["schemas"]["Location"];
+            name: string;
+            register_court?: string | null;
+            register_nr?: string | null;
+            slug: string;
+            status: string;
+            status_reason?: string | null;
+            summary: string;
+            summary_html: string;
+            terms_version: string;
+            /** Format: int64 */
+            upcoming_event_count: number;
+            url: string;
+            website?: string | null;
+        };
+        /**
+         * @description `AdminStats` (§5.10.5).
+         *
+         *     Spec: §5.10.5
+         */
+        AdminStats: {
+            /**
+             * Format: int64
+             * @description `host_health` rows with `consecutive_failures > 0` (§5.10.5).
+             */
+            failing_hosts: number;
+            /**
+             * Format: int64
+             * @description `0` until reports exist (§5.11.5, issue #29; the `report` table is
+             *     created with the report form).
+             */
+            open_reports: number;
+            /** Format: int64 */
+            pending_clubs: number;
+        };
+        /**
+         * @description `AuditEntry` view (§5.10.5): the entry with the account email resolved
+         *     (`null` when the account was deleted, §5.3).
+         *
+         *     Spec: §5.10.5, §5.3
+         */
+        AuditEntry: {
+            account_email?: string | null;
+            action: string;
+            at: string;
+            detail: string;
+            /** Format: int64 */
+            id: number;
+            target?: string | null;
         };
         /**
          * @description `GET /api/v1/categories` – one `CategoryPublic` per §5.9.6 row, label in
@@ -447,6 +1136,29 @@ export interface components {
             version: string;
         };
         /**
+         * @description `DomainBlock` view (§5.10.5): `created_by` shows the email of the
+         *     creating account (the column stores the account id as text; CLI entries
+         *     show `cli`).
+         *
+         *     Spec: §5.10.5
+         */
+        DomainBlockView: {
+            created_at: string;
+            created_by?: string | null;
+            domain: string;
+            public_note?: string | null;
+            reason?: string | null;
+        };
+        /**
+         * @description `PUT /api/v1/me/email` body (§5.10.5).
+         *
+         *     Spec: §5.10.5
+         */
+        EmailChange: {
+            email: string;
+            password: string;
+        };
+        /**
          * @description The `location` object of `EventPublic` with the club fallback applied
          *     and the sources marked (§5.10.5, §5.11.6).
          *
@@ -524,11 +1236,158 @@ export interface components {
             uuid: string;
         };
         /**
+         * @description `FeedItem` (§5.15.6). `event`/`note` are the stored drafts.
+         *
+         *     Spec: §5.15.6
+         */
+        FeedItemJson: {
+            categories: string[];
+            classification_source: string;
+            content: string;
+            content_hash: string;
+            content_html: string;
+            event?: unknown;
+            external_id: string;
+            first_seen_at: string;
+            id: string;
+            identity_strong: boolean;
+            last_seen_at: string;
+            note?: unknown;
+            object_type?: string | null;
+            object_uuid?: string | null;
+            reviewed_kind?: string | null;
+            source_id: string;
+            source_published_at?: string | null;
+            source_updated_at?: string | null;
+            source_url?: string | null;
+            status: string;
+            suggested_kind: string;
+            title: string;
+            validation_errors: components["schemas"]["FieldIssueJson"][];
+        };
+        /**
+         * @description `FeedSource` (§5.15.6). Never contains `etag`, `last_modified`,
+         *     `url_hash` or internal errors.
+         *
+         *     Spec: §5.15.6
+         */
+        FeedSourceJson: {
+            ai_assistance: boolean;
+            /** Format: int64 */
+            approved_count: number;
+            /** Format: int64 */
+            consecutive_failures: number;
+            created_at: string;
+            default_kind: string;
+            id: string;
+            last_error?: null | components["schemas"]["LastErrorJson"];
+            last_polled_at?: string | null;
+            last_success_at?: string | null;
+            mapping: unknown;
+            /** Format: int64 */
+            pending_count: number;
+            /** Format: int64 */
+            poll_interval_seconds: number;
+            publish_policy: string;
+            status: string;
+            terms_version: string;
+            updated_at: string;
+            url: string;
+        };
+        /**
+         * @description The `feeds` part of `GET /api/v1/instance` (§5.10.3, §5.15.6): whether
+         *     the deterministic import is available and how many sources a club may
+         *     configure. The `ai` part follows with §5.15.8 (Q-12 review open).
+         *
+         *     Spec: §5.10.3, §5.15.6, §5.15.7
+         */
+        FeedsPublic: {
+            enabled: boolean;
+            /** Format: int32 */
+            max_sources_per_club: number;
+        };
+        /**
+         * @description A `{field, code}` issue in API responses (§5.15.6 `validation_errors`).
+         *
+         *     Spec: §5.15.6
+         */
+        FieldIssueJson: {
+            code: string;
+            field: string;
+        };
+        /**
+         * @description `HostHealth` view (§5.10.5): all `host_health` columns plus
+         *     `pending_jobs` (count of `delivery_job` rows with `status = 'pending'`
+         *     for the host).
+         *
+         *     Spec: §5.10.5
+         */
+        HostHealthView: {
+            /** Format: int64 */
+            consecutive_failures: number;
+            domain: string;
+            first_failure_at?: string | null;
+            last_success_at?: string | null;
+            next_probe_at?: string | null;
+            /** Format: int64 */
+            pending_jobs: number;
+            /** Format: int64 */
+            probe_count: number;
+            unavailable_since?: string | null;
+        };
+        /**
+         * @description `in_reply_to` of an inbox item (§5.10.5): the own event or note the
+         *     remote Note replied to, `{type, uuid, name?}`.
+         *
+         *     Spec: §5.10.5 Inbox item
+         */
+        InReplyTo: {
+            name?: string | null;
+            type: string;
+            uuid: string;
+        };
+        /**
+         * @description The `author` of an inbox item (§5.10.5): from `remote_actor`, name as
+         *     plain text; `url` is omitted (the cache stores no remote `url`).
+         *
+         *     Spec: §5.10.5 Inbox item
+         */
+        InboxAuthor: {
+            handle?: string | null;
+            id: string;
+            name?: string | null;
+        };
+        /**
+         * @description `InboxItemJson` – the inbox item payload of §5.10.5.
+         *
+         *     Spec: §5.10.5 Inbox item
+         */
+        InboxItemJson: {
+            author: components["schemas"]["InboxAuthor"];
+            content_html: string;
+            /** Format: int64 */
+            id: number;
+            in_reply_to?: null | components["schemas"]["InReplyTo"];
+            kind: string;
+            object_id: string;
+            object_url?: string | null;
+            private: boolean;
+            read: boolean;
+            received_at: string;
+        };
+        /**
+         * @description `InboxItemPatch` (§5.10.5): `{read: bool}`.
+         *
+         *     Spec: §5.10.5 Inbox item
+         */
+        InboxItemPatch: {
+            read: boolean;
+        };
+        /**
          * @description `GET /api/v1/instance` – instance metadata (§5.10.3): name,
          *     description, domain, region, `bbox`, `registration_open`, legal data
          *     from `[legal]` (added in phase C), `smtp_enabled`, and the self-declaration
-         *     (`{version, text}`; until `[legal] declaration_path` exists, the
-         *     built-in text of the instance locale, §5.11.1).
+         *     (`{version, text}`, §5.11.1).
          *
          *     Spec: §5.10.3, §5.10.5, §5.11.1, §5.14
          */
@@ -537,6 +1396,7 @@ export interface components {
             declaration: components["schemas"]["Declaration"];
             description: string;
             domain: string;
+            feeds: components["schemas"]["FeedsPublic"];
             language: string;
             legal?: unknown;
             name: string;
@@ -544,6 +1404,15 @@ export interface components {
             registration_open: boolean;
             smtp_enabled: boolean;
             timezone: string;
+        };
+        /**
+         * @description The `last_error` object of a source (§5.15.6 `FeedSource`).
+         *
+         *     Spec: §5.15.6
+         */
+        LastErrorJson: {
+            at: string;
+            code: string;
         };
         /**
          * @description `LegalPublic` for the OpenAPI document (§5.10.3).
@@ -622,8 +1491,20 @@ export interface components {
             /** Format: int64 */
             likes_count: number;
             published: string;
+            /** Format: int64 */
+            sequence: number;
+            updated?: string | null;
             url: string;
             uuid: string;
+        };
+        /**
+         * @description Body of `PATCH /api/v1/me/notes/{uuid}`: `NoteInput` with an optional
+         *     `content`.
+         *
+         *     Spec: §5.10.5
+         */
+        NotePatch: {
+            content?: string | null;
         };
         /**
          * @description `NotePublic` (§5.10.5).
@@ -639,8 +1520,99 @@ export interface components {
             /** Format: int64 */
             likes_count: number;
             published: string;
+            updated?: string | null;
             url: string;
             uuid: string;
+        };
+        /**
+         * @description Paged list response (§5.10.1): `{"items", "page", "per_page", "total"}`.
+         *
+         *     Spec: §5.10.1
+         */
+        Page_AdminClub: {
+            items: {
+                address: components["schemas"]["Address"];
+                ap_id: string;
+                approved_at?: string | null;
+                category: string;
+                created_at: string;
+                declaration: string;
+                declaration_version: string;
+                declared_at?: string | null;
+                discoverable: boolean;
+                /** @description `null` for deleted clubs (their account is purged, §5.11.5). */
+                email?: string | null;
+                email_verified_at?: string | null;
+                flags: string[];
+                /** Format: int64 */
+                follower_count: number;
+                handle: string;
+                /** Format: int64 */
+                id: number;
+                legal_form?: string | null;
+                location?: null | components["schemas"]["Location"];
+                name: string;
+                register_court?: string | null;
+                register_nr?: string | null;
+                slug: string;
+                status: string;
+                status_reason?: string | null;
+                summary: string;
+                summary_html: string;
+                terms_version: string;
+                /** Format: int64 */
+                upcoming_event_count: number;
+                url: string;
+                website?: string | null;
+            }[];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            per_page: number;
+            /** Format: int64 */
+            total: number;
+        };
+        /**
+         * @description Paged list response (§5.10.1): `{"items", "page", "per_page", "total"}`.
+         *
+         *     Spec: §5.10.1
+         */
+        Page_AuditEntry: {
+            items: {
+                account_email?: string | null;
+                action: string;
+                at: string;
+                detail: string;
+                /** Format: int64 */
+                id: number;
+                target?: string | null;
+            }[];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            per_page: number;
+            /** Format: int64 */
+            total: number;
+        };
+        /**
+         * @description Paged list response (§5.10.1): `{"items", "page", "per_page", "total"}`.
+         *
+         *     Spec: §5.10.1
+         */
+        Page_DomainBlockView: {
+            items: {
+                created_at: string;
+                created_by?: string | null;
+                domain: string;
+                public_note?: string | null;
+                reason?: string | null;
+            }[];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            per_page: number;
+            /** Format: int64 */
+            total: number;
         };
         /**
          * @description Paged list response (§5.10.1): `{"items", "page", "per_page", "total"}`.
@@ -688,6 +1660,132 @@ export interface components {
          *
          *     Spec: §5.10.1
          */
+        Page_FeedItemJson: {
+            items: {
+                categories: string[];
+                classification_source: string;
+                content: string;
+                content_hash: string;
+                content_html: string;
+                event?: unknown;
+                external_id: string;
+                first_seen_at: string;
+                id: string;
+                identity_strong: boolean;
+                last_seen_at: string;
+                note?: unknown;
+                object_type?: string | null;
+                object_uuid?: string | null;
+                reviewed_kind?: string | null;
+                source_id: string;
+                source_published_at?: string | null;
+                source_updated_at?: string | null;
+                source_url?: string | null;
+                status: string;
+                suggested_kind: string;
+                title: string;
+                validation_errors: components["schemas"]["FieldIssueJson"][];
+            }[];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            per_page: number;
+            /** Format: int64 */
+            total: number;
+        };
+        /**
+         * @description Paged list response (§5.10.1): `{"items", "page", "per_page", "total"}`.
+         *
+         *     Spec: §5.10.1
+         */
+        Page_FeedSourceJson: {
+            items: {
+                ai_assistance: boolean;
+                /** Format: int64 */
+                approved_count: number;
+                /** Format: int64 */
+                consecutive_failures: number;
+                created_at: string;
+                default_kind: string;
+                id: string;
+                last_error?: null | components["schemas"]["LastErrorJson"];
+                last_polled_at?: string | null;
+                last_success_at?: string | null;
+                mapping: unknown;
+                /** Format: int64 */
+                pending_count: number;
+                /** Format: int64 */
+                poll_interval_seconds: number;
+                publish_policy: string;
+                status: string;
+                terms_version: string;
+                updated_at: string;
+                url: string;
+            }[];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            per_page: number;
+            /** Format: int64 */
+            total: number;
+        };
+        /**
+         * @description Paged list response (§5.10.1): `{"items", "page", "per_page", "total"}`.
+         *
+         *     Spec: §5.10.1
+         */
+        Page_HostHealthView: {
+            items: {
+                /** Format: int64 */
+                consecutive_failures: number;
+                domain: string;
+                first_failure_at?: string | null;
+                last_success_at?: string | null;
+                next_probe_at?: string | null;
+                /** Format: int64 */
+                pending_jobs: number;
+                /** Format: int64 */
+                probe_count: number;
+                unavailable_since?: string | null;
+            }[];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            per_page: number;
+            /** Format: int64 */
+            total: number;
+        };
+        /**
+         * @description Paged list response (§5.10.1): `{"items", "page", "per_page", "total"}`.
+         *
+         *     Spec: §5.10.1
+         */
+        Page_InboxItemJson: {
+            items: {
+                author: components["schemas"]["InboxAuthor"];
+                content_html: string;
+                /** Format: int64 */
+                id: number;
+                in_reply_to?: null | components["schemas"]["InReplyTo"];
+                kind: string;
+                object_id: string;
+                object_url?: string | null;
+                private: boolean;
+                read: boolean;
+                received_at: string;
+            }[];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            per_page: number;
+            /** Format: int64 */
+            total: number;
+        };
+        /**
+         * @description Paged list response (§5.10.1): `{"items", "page", "per_page", "total"}`.
+         *
+         *     Spec: §5.10.1
+         */
         Page_NoteOwn: {
             items: {
                 /** Format: int64 */
@@ -699,6 +1797,9 @@ export interface components {
                 /** Format: int64 */
                 likes_count: number;
                 published: string;
+                /** Format: int64 */
+                sequence: number;
+                updated?: string | null;
                 url: string;
                 uuid: string;
             }[];
@@ -732,6 +1833,85 @@ export interface components {
             current: string;
             new: string;
         };
+        /**
+         * @description `POST /api/v1/auth/password/forgot` body (§5.10.5).
+         *
+         *     Spec: §5.10.5
+         */
+        PasswordForgotInput: {
+            email: string;
+        };
+        /**
+         * @description `POST /api/v1/auth/password/reset` body (§5.10.5).
+         *
+         *     Spec: §5.10.5
+         */
+        PasswordResetInput: {
+            password: string;
+            token: string;
+        };
+        /**
+         * @description `address` part of [`RegisterInput`] (§5.10.5: all three fields required).
+         *
+         *     Spec: §5.10.5, §5.11.1
+         */
+        RegisterAddressInput: {
+            locality?: string | null;
+            postal_code?: string | null;
+            street?: string | null;
+        };
+        /**
+         * @description `POST /api/v1/auth/register` body (§5.10.5). `website_url` is the
+         *     honeypot and must be empty; unknown fields → `400 unknown_field`.
+         *
+         *     Spec: §5.10.5, §5.11.1
+         */
+        RegisterInput: {
+            address?: null | components["schemas"]["RegisterAddressInput"];
+            category?: string | null;
+            declaration_accepted?: boolean | null;
+            declaration_version?: string | null;
+            email?: string | null;
+            legal_form?: string | null;
+            location?: null | components["schemas"]["RegisterLocationInput"];
+            name?: string | null;
+            password?: string | null;
+            register_court?: string | null;
+            register_nr?: string | null;
+            slug?: string | null;
+            terms_version?: string | null;
+            website?: string | null;
+            website_url?: string | null;
+        };
+        /**
+         * @description `location` part of [`RegisterInput`] (§5.10.5): `lat`/`lon`, both or
+         *     none (§5.11.6).
+         *
+         *     Spec: §5.10.5, §5.11.6
+         */
+        RegisterLocationInput: {
+            /** Format: double */
+            lat?: number | null;
+            /** Format: double */
+            lon?: number | null;
+        };
+        /**
+         * @description Response of `POST /api/v1/auth/register` (§5.10.5): always
+         *     `{status: "pending"}`.
+         *
+         *     Spec: §5.10.5
+         */
+        RegisterOutput: {
+            status: string;
+        };
+        /**
+         * @description `POST /api/v1/auth/verify-email` body (§5.10.5).
+         *
+         *     Spec: §5.10.5
+         */
+        VerifyEmailInput: {
+            token: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -741,6 +1921,567 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    audit_log: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_AuditEntry"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description club session */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    clubs: {
+        parameters: {
+            query?: {
+                /** @description pending, active, suspended, rejected, deleted; absent = all */
+                status?: string;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_AdminClub"];
+                };
+            };
+            /** @description invalid status */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description club session */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    club_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description actor.id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminClub"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description club session */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    delete_club: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description actor.id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description invalid state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    approve_club: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description actor.id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminClub"];
+                };
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description invalid state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    reject_club: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description actor.id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminClub"];
+                };
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description invalid state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description reason required/too long */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    suspend_club: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description actor.id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminClub"];
+                };
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description invalid state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description reason required/too long */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    unsuspend_club: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description actor.id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminClub"];
+                };
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description invalid state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    domain_blocks: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_DomainBlockView"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description club session */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    create_domain_block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainBlockView"];
+                };
+            };
+            /** @description already blocked */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    delete_domain_block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description unblocked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description not a plain host name */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    hosts: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_HostHealthView"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description club session */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    stats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminStats"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description club session */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -837,6 +2578,159 @@ export interface operations {
             };
             /** @description unauthenticated */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    password_forgot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordForgotInput"];
+            };
+        };
+        responses: {
+            /** @description always, known or unknown address */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 3 requests per address per hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    password_reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetInput"];
+            };
+        };
+        responses: {
+            /** @description password set, all sessions revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid or expired token, password policy */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterInput"];
+            };
+        };
+        responses: {
+            /** @description registered (pending) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterOutput"];
+                };
+            };
+            /** @description registration closed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description rate limited or pending limit reached */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    verify_email: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyEmailInput"];
+            };
+        };
+        responses: {
+            /** @description verified */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description new address taken meanwhile */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description invalid or expired token */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -952,6 +2846,46 @@ export interface operations {
                 };
             };
             /** @description validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    change_email: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailChange"];
+            };
+        };
+        responses: {
+            /** @description M-01 queued to the new address (or M-12 if taken) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description wrong password */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description invalid email address */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1242,6 +3176,732 @@ export interface operations {
             };
         };
     };
+    list_feed_items: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_FeedItemJson"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description feeds disabled */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    get_feed_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedItemJson"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    patch_feed_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedItemJson"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description club_suspended */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description validation_failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    publish_feed_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedItemJson"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedItemJson"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description club_suspended */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description invalid_state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description validation_failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_feed_sources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_FeedSourceJson"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description feeds disabled */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    create_feed_source: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedSourceJson"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description club_suspended */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description invalid_state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description validation_failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    get_feed_source: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedSourceJson"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    delete_feed_source: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description club_suspended */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    patch_feed_source: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedSourceJson"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description club_suspended */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description validation_failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    activate_feed_source: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedSourceJson"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description club_suspended */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description invalid_state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description validation_failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    preview_feed_source: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedItemJson"][];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description club_suspended */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description validation_failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    me_inbox: {
+        parameters: {
+            query?: {
+                /** @description true = only unread */
+                unread?: string;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_InboxItemJson"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    delete_me_inbox_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description club_suspended */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description not found (also other clubs' items) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    patch_me_inbox_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboxItemPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxItemJson"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description club_suspended */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description not found (also other clubs' items) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     me_notes: {
         parameters: {
             query?: {
@@ -1334,6 +3994,76 @@ export interface operations {
             };
             /** @description gone */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    patch_me_note: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotePatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteOwn"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description forbidden / club_suspended */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description validation */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
