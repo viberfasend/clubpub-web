@@ -16,7 +16,7 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 | S5 | Registration, verification (built, backend PR #64), password reset | §5.9, §5.10 | UI-AC26 |
 | S6 | Admin pages: approval queue, club list with status filters, club detail with approve/reject | §5.13 | UI-AC27 |
 | S7 | Deployment: Dockerfile, compose (backend, UI, Caddy), nightly demo reset | §3, UQ-01 | – |
-| S8 | Feed import: sources, preview, activation, review queue | §5.16 | UI-AC32–UI-AC36 |
+| S8 | Feed import: sources, preview, activation, review queue | §5.16 | UI-AC32–UI-AC37 |
 
 ## S0 Repository setup
 
@@ -122,7 +122,8 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 - [x] Mapping presets, draft building (`src/lib/feeds.ts`) – §5.16 (UI-AC33, UI-AC35)
 - [x] `/verwaltung/feeds` list, create, detail, edit – §5.16 (UI-AC32–UI-AC34, UI-AC36)
 - [x] `/verwaltung/feeds/eintraege` queue and review page – §5.16 (UI-AC35)
-- [ ] "Fetch now" and pause buttons: need the backend routes (UQ-10) – §5.16
+- [x] "Fetch now" on an active source – §5.16 (UI-AC37)
+- [ ] Pause button: needs a backend route (UQ-10) – §5.16
 - [ ] AI assistance opt-in: only after the backend's Q-12 review (backend §5.15.8)
 
 ## Later slices

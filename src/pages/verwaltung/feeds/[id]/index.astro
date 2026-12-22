@@ -1,5 +1,5 @@
 ---
-// Spec: §5.16 One feed source: health, preview, activation, deletion
+// Spec: §5.16 One feed source: health, preview, activation, manual fetch, deletion
 import ErrorSummary from '../../../../components/ErrorSummary.astro';
 import ErrorView from '../../../../components/ErrorView.astro';
 import FeedShell from '../../../../components/FeedShell.astro';
@@ -36,6 +36,12 @@ if (!page.error && Astro.request.method === 'POST') {
     ({ error } = await attempt(client.POST('/api/v1/me/feed-sources/{id}/activate', { params, body: { existing } })));
     if (!error) {
       setFlash(Astro.cookies, 'feed_activated');
+      return Astro.redirect(self, 303);
+    }
+  } else if (action === 'poll') {
+    ({ error } = await attempt(client.POST('/api/v1/me/feed-sources/{id}/poll', { params })));
+    if (!error) {
+      setFlash(Astro.cookies, 'feed_polled');
       return Astro.redirect(self, 303);
     }
   } else if (action === 'delete') {
@@ -94,7 +100,10 @@ const existing = [
           {startsAtPublication(s.mapping) && (
             <p class="notice" style="margin-block-start: 1rem">Der Beginn eines Termins kommt aus dem Veröffentlichungsdatum. Das ist oft nicht der Tag der Veranstaltung – prüfe die Vorschau genau.</p>
           )}
-          <p class="actions"><a class="btn ghost" href={`${self}/bearbeiten`}>Einstellungen ändern</a></p>
+          <form method="post" action={self} class="actions">
+            {s.status === 'active' && <button class="btn" type="submit" name="_action" value="poll">Jetzt abrufen</button>}
+            <a class="btn ghost" href={`${self}/bearbeiten`}>Einstellungen ändern</a>
+          </form>
         </section>
 
         <section class="panel" aria-labelledby="vorschau">

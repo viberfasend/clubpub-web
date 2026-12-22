@@ -35,6 +35,7 @@ backend spec wins and this document is fixed.
 | 2026-12-19 | S6: Admin club list (`/admin/vereine`) with status filter tabs added. Spec §5.13 detailed. E2e tests for S4, S5, S6 added (`e2e/club-area.spec.ts`, `e2e/registration.spec.ts`, `e2e/admin.spec.ts`). |
 | 2026-12-19 | S2: Map island (MapLibre GL) built — `MapIsland` on `/` and `/termine` (filter-aware), `MapPicker` on `/verwaltung/profil`. Clusters, popups, keyboard operable, no-JS fallback. Minimal same-origin basemap (PMTiles deferred to S7, UQ-02). Spec §5.15 detailed. UI-AC14. |
 | 2026-12-21 | S8: Feed import (§5.16) specified and built against backend §5.15.6 (source setup, preview, activation, review queue). Routes `/verwaltung/feeds…`; flash cookie of §2.2 implemented; longer timeout for the preview call (§2.1); field codes of backend §5.15.6 in the error map. UI-AC32–UI-AC36. |
+| 2026-12-22 | S8: "Fetch now" on an active feed source (§5.16), as the backend now has the poll worker and `POST …/poll`; UQ-10 reduced to the pause route; the feed pages are mapped to the backend `[web]` keys `feed_source` and `feed_review` (§4). UI-AC37. |
 
 ### 0.3 Open questions
 
@@ -66,10 +67,8 @@ backend spec wins and this document is fixed.
 - **UQ-09 Demo flag in the backend.** *Decided 2026-12-15 with the backend:*
   no; the demo flag is UI-only (`DEMO_MODE`). Operator text belongs in
   `[instance] description`.
-- **UQ-10 Feed import, open backend parts.** The manual poll route
-  (`POST …/feed-sources/{id}/poll`) and the poll worker are specified but not
-  built in the backend (F-11). There is no pause route either. The UI shows no
-  poll or pause button until the API offers them.
+- **UQ-10 Feed import, pausing.** The backend has no route to pause a source
+  (F-11). The UI shows no pause button until the API offers one.
 - **UQ-06 Source link.** URL of the public repository for the AGPL footer
   link (`SOURCE_URL`); the repository is local only for now.
 
@@ -210,8 +209,8 @@ only place where UI paths are written down in code (`src/lib/routes.ts`).
 | `/verwaltung/termine`, `/neu`, `/{uuid}` | – | Club events §5.11 | S4 ✅ |
 | `/verwaltung/mitteilungen`, `/neu`, `/{uuid}/loeschen` | – | Club announcements §5.11 | S4 ✅ |
 | `/verwaltung/passwort` | – | Password change §5.11 | S4 ✅ |
-| `/verwaltung/feeds`, `/neu`, `/{id}`, `/{id}/bearbeiten` | – | Feed sources §5.16 | S8 ✅ |
-| `/verwaltung/feeds/eintraege`, `/{id}` | – | Feed review queue §5.16 | S8 ✅ |
+| `/verwaltung/feeds`, `/neu`, `/{id}`, `/{id}/bearbeiten` | `feed_source` (`/{id}`) | Feed sources §5.16 | S8 ✅ |
+| `/verwaltung/feeds/eintraege`, `/{id}` | `feed_review` (list) | Feed review queue §5.16 | S8 ✅ |
 | `/admin`, `/admin/vereine`, `/admin/vereine/{id}` | `admin_club` | Admin §5.13 | S6 |
 | `/admin/meldungen` | `admin_reports` | Admin reports §5.13 | S6 |
 | `/impressum` | – | Impressum §5.14 | S1 |
@@ -497,7 +496,10 @@ messages use the flash cookie (§2.2). Everything works without JS.
   POST `_action`: `preview` (fetches up to 10 items as drafts, then `303` to
   the queue of this source), `activate` with `existing` = `skip`, `review` or
   `publish_approved`, `delete` with a confirmation step (`?confirm=delete`)
-  that says published items stay. An `active` source has no activation form.
+  that says published items stay. An `active` source has no activation form;
+  it offers `poll` ("Jetzt abrufen") instead. The backend only queues the
+  fetch (`202`), so the message says that new items appear shortly and the
+  page must be reloaded. At most one per minute: `429` shows the waiting time.
 - `/verwaltung/feeds/eintraege` (GET): drafts, filters `status` (default
   `pending`) and `source_id`, paged. Each row shows the title, suggested kind,
   source date and problems in German.
@@ -719,6 +721,7 @@ Each criterion has a Playwright test (e2e, seeded backend) or a Vitest test
 | UI-AC34 | Preview fills the review queue; a fetch or parse failure shows a German message on the source page | e2e no-JS | S8 ✅ |
 | UI-AC35 | A club corrects, approves, publishes and ignores drafts without JS; an incomplete draft cannot be approved and names the fields | e2e no-JS + unit | S8 ✅ |
 | UI-AC36 | Activation requires an explicit choice for existing items, and an active source shows no activation form | e2e no-JS | S8 ✅ |
+| UI-AC37 | An active source can be fetched at once without JS and new items reach the review queue; a second fetch within a minute shows the waiting time; a source that is not active has no such button | e2e no-JS | S8 ✅ |
 | UI-AC27 | Admin can approve, reject, suspend and unsuspend clubs and resolve reports | e2e | S6 |
 
 ## 9. Tests
