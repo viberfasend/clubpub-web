@@ -38,7 +38,10 @@
 - Small, self-contained commits; Conventional Commits
   (`type(scope)!: description`, types `feat fix docs test build ci refactor
   perf chore revert`). Commits are signed off (`git commit -s`, DCO).
-- History stays linear: rebase, never merge commits. Every change goes
+- Pull requests are squash-merged: the PR title becomes the commit on `main`,
+  so it follows Conventional Commits too (checked by `pr-title.yml`). Shared
+  rules for all viberfasend repos: https://github.com/viberfasend/.github
+- History stays linear: update branches by rebase, never merge commits. Every change goes
   through a branch and a pull request once the repository is on GitHub; do
   not merge your own PRs.
 - The repository is local only until the owner says otherwise: **do not
