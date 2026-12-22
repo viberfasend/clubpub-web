@@ -39,6 +39,7 @@ backend spec wins and this document is fixed.
 | 2026-12-22 | Admin sessions (§5.8, §5.11, §5.13): login leads admins to `/admin`, the header offers the admin area and logout, the club area sends admins to `/admin`; `next` is honoured after the login POST and checked more strictly. UI-AC38. |
 | 2026-12-22 | §5.9 Password forgotten / reset written down as built (`POST /api/v1/auth/password/forgot` and `…/reset`), replacing the pilot notice and the TODO; §1 and §4 updated. Pages with a `?token=` link are `no-store` (§7.7). UI-AC41. |
 | 2026-12-22 | Change of the login email in the club area (`/verwaltung/email`, §5.11, backend §5.10.5). The `verify_email` page is shared with registration: neutral wording, and `REGISTRATION_ENABLED=false` no longer blocks it (§5.10). UI-AC40. |
+| 2026-12-22 | S6: suspend, unsuspend and delete a club on `/admin/vereine/{id}` with no-JS confirmation steps (§5.13, part of UI-AC27); the backend API for them exists. Reports stay open. |
 
 ### 0.3 Open questions
 
@@ -452,10 +453,28 @@ non-admins get a 403 page.
   register data, account, declaration text) plus flags (PLZ/location outside
   region). For `pending` clubs: approve (`POST …/approve`) and reject (`POST
   …/reject` with `reason`) actions, each with a no-JS confirmation step
-  (`?confirm=approve` / `?confirm=reject`). Non-pending clubs show a
-  read-only notice.
-- Suspend/unsuspend and report management (`/admin/meldungen`): `TODO`, once
-  the backend API exists (backend §5.10.3).
+  (`?confirm=approve` / `?confirm=reject`); success `303` to `/admin`.
+- Moderation on the same page (backend §5.10.3, §5.11.5), same no-JS
+  confirmation pattern (`?confirm=suspend|unsuspend|delete`). Only the
+  actions the club's state allows are offered:
+
+  | Status | Actions |
+  |---|---|
+  | `pending` | approve, reject, delete |
+  | `active` | suspend, delete |
+  | `suspended` | unsuspend, delete |
+  | `rejected`, `deleted` | none (read-only notice) |
+
+  - Suspend (`POST …/suspend`): `reason` required (max 1000), error next to
+    the field. Success `303` back to the detail page with a flash message.
+  - Unsuspend (`POST …/unsuspend`): success as for suspend.
+  - Delete (`DELETE …/clubs/{id}`): the confirmation step says that it cannot
+    be undone and what is removed. Success `303` to
+    `/admin/vereine?status=deleted` with a flash message.
+  - A state changed in the meantime (`409 invalid_state`) shows the error
+    above the current club data.
+- Report management (`/admin/meldungen`): `TODO`, once the backend API exists
+  (backend §5.10.3, backend issue viberfasend/clubpub#29).
 
 ### 5.14 Legal pages
 

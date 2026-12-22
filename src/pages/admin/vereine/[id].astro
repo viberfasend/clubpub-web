@@ -1,8 +1,8 @@
 ---
-// Spec: §5.13 Club detail with approve/reject. Admin session required.
-// GET: full club details. POST _action=approve: approve, 303 to /admin.
-// POST _action=reject: reject with `reason`, 303 to /admin.
-// Confirm steps are plain links (?confirm=approve / ?confirm=reject), no JS.
+// Spec: §5.13 Club detail and moderation. Admin session required.
+// POST _action=approve|reject: 303 to /admin. suspend|unsuspend: 303 back here.
+// delete: 303 to the list of deleted clubs. `reason` for reject and suspend.
+// Confirm steps are plain links (?confirm=<action>), no JS.
 import Base from '../../../layouts/Base.astro';
 import ErrorView from '../../../components/ErrorView.astro';
 import { api, load, siteData } from '../../../lib/load';
@@ -10,6 +10,7 @@ import { backendFor, toApiError, unavailableError, type ApiError } from '../../.
 import { resolveSession } from '../../../lib/auth';
 import { errorMessage, fieldMessage, fieldMessages } from '../../../lib/i18n/errors';
 import { instantDay } from '../../../lib/format';
+import { setFlash, takeFlash, type FlashKey } from '../../../lib/flash';
 import type { RejectInput } from '../../../lib/api/extra';
 
 const session = await resolveSession(Astro);
@@ -37,51 +38,68 @@ let error: ApiError | undefined;
 let reason = '';
 let reasonError: string | undefined;
 
-const confirmApprove = Astro.url.searchParams.get('confirm') === 'approve';
-const confirmReject = Astro.url.searchParams.get('confirm') === 'reject';
+// Actions each club state allows (backend §5.11.5).
+type Action = 'approve' | 'reject' | 'suspend' | 'unsuspend' | 'delete';
+const allowedActions: Record<string, Action[]> = {
+  pending: ['approve', 'reject', 'delete'],
+  active: ['suspend', 'delete'],
+  suspended: ['unsuspend', 'delete'],
+};
+const actions = c ? allowedActions[c.status] ?? [] : [];
+const confirm = actions.find((a) => a === Astro.url.searchParams.get('confirm'));
+
+/** Runs one admin call: redirect on success, else keep the error for the page. */
+async function submit(
+  call: () => Promise<{ error?: unknown; response: Response }>,
+  target: string,
+  flash?: FlashKey,
+) {
+  try {
+    const { error: apiErr, response } = await call();
+    if (response.ok) {
+      if (flash) setFlash(Astro.cookies, flash);
+      return Astro.redirect(target, 303);
+    }
+    error = toApiError(response, apiErr);
+  } catch (err) {
+    error = unavailableError(err);
+  }
+  Astro.response.status = error.status;
+}
 
 if (Astro.request.method === 'POST' && isAdmin && c) {
   const form = await Astro.request.formData();
   const action = String(form.get('_action') ?? '');
-  const backend = backendFor(Astro);
+  const { api: backend } = backendFor(Astro);
+  const params = { path: { id } };
+  const detail = `/admin/vereine/${id}`;
+  let done: Response | undefined;
 
   if (action === 'approve') {
-    try {
-      const { error: apiErr, response } = await backend.api.POST('/api/v1/admin/clubs/{id}/approve', {
-        params: { path: { id } },
-      });
-      if (response.ok) {
-        return Astro.redirect('/admin', 303);
-      }
-      error = toApiError(response, apiErr);
-      Astro.response.status = error.status;
-    } catch (err) {
-      error = unavailableError(err);
-      Astro.response.status = 503;
-    }
-  } else if (action === 'reject') {
+    done = await submit(() => backend.POST('/api/v1/admin/clubs/{id}/approve', { params }), '/admin');
+  } else if (action === 'reject' || action === 'suspend') {
     reason = String(form.get('reason') ?? '').trim();
     if (!reason) {
       reasonError = fieldMessage('required');
     } else {
-      try {
-        const body: RejectInput = { reason };
-        const { error: apiErr, response } = await backend.api.POST('/api/v1/admin/clubs/{id}/reject', {
-          params: { path: { id } },
-          body,
-        });
-        if (response.ok) {
-          return Astro.redirect('/admin', 303);
-        }
-        error = toApiError(response, apiErr);
-        Astro.response.status = error.status;
-      } catch (err) {
-        error = unavailableError(err);
-        Astro.response.status = 503;
-      }
+      const body: RejectInput = { reason };
+      done = action === 'reject'
+        ? await submit(() => backend.POST('/api/v1/admin/clubs/{id}/reject', { params, body }), '/admin')
+        : await submit(() => backend.POST('/api/v1/admin/clubs/{id}/suspend', { params, body }), detail, 'club_suspended');
     }
+  } else if (action === 'unsuspend') {
+    done = await submit(() => backend.POST('/api/v1/admin/clubs/{id}/unsuspend', { params }), detail, 'club_unsuspended');
+  } else if (action === 'delete') {
+    done = await submit(
+      () => backend.DELETE('/api/v1/admin/clubs/{id}', { params }),
+      '/admin/vereine?status=deleted',
+      'club_deleted',
+    );
   }
+  if (done) return done;
 }
+
+const flash = Astro.request.method === 'GET' && c ? takeFlash(Astro.cookies) : undefined;
 
 const fields = error ? fieldMessages(error) : {};
 if (fields.reason) reasonError = fields.reason;
@@ -97,6 +115,14 @@ const statusLabels: Record<string, string> = {
 const flagLabels: Record<string, string> = {
   postal_code_outside_region: 'Die PLZ passt nicht zum PLZ-Muster dieser Instanz.',
   location_outside_region: 'Die Koordinaten liegen außerhalb der Region dieser Instanz.',
+};
+
+const actionLinks: Record<Action, { label: string; class: string }> = {
+  approve: { label: 'Verein freischalten', class: 'btn' },
+  reject: { label: 'Registrierung ablehnen', class: 'btn danger' },
+  suspend: { label: 'Verein sperren', class: 'btn danger' },
+  unsuspend: { label: 'Sperre aufheben', class: 'btn' },
+  delete: { label: 'Verein löschen', class: 'btn danger' },
 };
 
 const legalFormLabels: Record<string, string> = {
@@ -120,6 +146,7 @@ const legalFormLabels: Record<string, string> = {
     </div></div>
 
     <div class="wrap section">
+      {flash && <p class="flash" role="status">{flash}</p>}
       {error && (
         <div class="error-summary" role="alert">
           <p class="error">{errorMessage(error)}</p>
@@ -192,50 +219,76 @@ const legalFormLabels: Record<string, string> = {
         </section>
       </div>
 
-      {c.status === 'pending' ? (
-        confirmApprove ? (
-          <div class="panel confirm-box">
-            <h2>Verein freischalten?</h2>
-            <p>„{c.name}“ wird freigeschaltet und kann sofort Termine und Mitteilungen veröffentlichen. Die Anbieter erhalten eine E-Mail.</p>
-            <form method="post" action={`/admin/vereine/${id}?confirm=approve`} class="confirm-actions">
-              <input type="hidden" name="_action" value="approve" />
-              <button class="btn" type="submit">Verein freischalten</button>
-              <a class="btn ghost" href={`/admin/vereine/${id}`}>Abbrechen</a>
-            </form>
-          </div>
-        ) : confirmReject ? (
-          <div class="panel confirm-box reject">
-            <h2>Registrierung ablehnen?</h2>
+      {confirm === 'approve' ? (
+        <div class="panel confirm-box">
+          <h2>Verein freischalten?</h2>
+          <p>„{c.name}“ wird freigeschaltet und kann sofort Termine und Mitteilungen veröffentlichen. Die Anbieter erhalten eine E-Mail.</p>
+          <form method="post" action={`/admin/vereine/${id}?confirm=approve`} class="confirm-actions">
+            <input type="hidden" name="_action" value="approve" />
+            <button class="btn" type="submit">Verein freischalten</button>
+            <a class="btn ghost" href={`/admin/vereine/${id}`}>Abbrechen</a>
+          </form>
+        </div>
+      ) : confirm === 'reject' || confirm === 'suspend' ? (
+        <div class="panel confirm-box danger-box">
+          <h2>{confirm === 'reject' ? 'Registrierung ablehnen?' : 'Verein sperren?'}</h2>
+          {confirm === 'reject' ? (
             <p>„{c.name}“ wird abgelehnt und die Daten gelöscht. Die Anbieter erhalten eine E-Mail mit dem Grund. Bitte gib einen nachvollziehbaren Grund an.</p>
-            <form method="post" action={`/admin/vereine/${id}?confirm=reject`} class="reject-form">
-              <input type="hidden" name="_action" value="reject" />
-              <label class="field">Grund
-                <textarea name="reason" rows="4" required maxlength="1000"
-                  aria-invalid={reasonError ? 'true' : undefined}
-                  aria-describedby={reasonError ? 'reason-error' : undefined}
-                >{reason}</textarea>
-                {reasonError && <span class="field-error" id="reason-error">{reasonError}</span>}
-              </label>
-              <div class="confirm-actions">
-                <button class="btn danger" type="submit">Registrierung ablehnen</button>
-                <a class="btn ghost" href={`/admin/vereine/${id}`}>Abbrechen</a>
-              </div>
-            </form>
-          </div>
-        ) : (
-          <div class="panel actions">
-            <h2>Prüfen</h2>
-            <p>Bitte prüfe die Angaben oben. Freischalten und Ablehnen sind nur möglich, solange der Verein in Prüfung ist.</p>
+          ) : (
+            <p>„{c.name}“ ist dann mit Terminen und Mitteilungen nicht mehr öffentlich sichtbar und kann nichts ändern. Die Daten bleiben erhalten, die Sperre lässt sich wieder aufheben. Der Verein erhält eine E-Mail und sieht den Grund nach dem Anmelden.</p>
+          )}
+          <form method="post" action={`/admin/vereine/${id}?confirm=${confirm}`} class="reason-form">
+            <input type="hidden" name="_action" value={confirm} />
+            <label class="field">Grund
+              <textarea name="reason" rows="4" required maxlength="1000"
+                aria-invalid={reasonError ? 'true' : undefined}
+                aria-describedby={reasonError ? 'reason-error' : undefined}
+              >{reason}</textarea>
+              {reasonError && <span class="field-error" id="reason-error">{reasonError}</span>}
+            </label>
             <div class="confirm-actions">
-              <a class="btn" href={`/admin/vereine/${id}?confirm=approve`}>Verein freischalten</a>
-              <a class="btn danger" href={`/admin/vereine/${id}?confirm=reject`}>Registrierung ablehnen</a>
+              <button class="btn danger" type="submit">{confirm === 'reject' ? 'Registrierung ablehnen' : 'Verein sperren'}</button>
+              <a class="btn ghost" href={`/admin/vereine/${id}`}>Abbrechen</a>
             </div>
+          </form>
+        </div>
+      ) : confirm === 'unsuspend' ? (
+        <div class="panel confirm-box">
+          <h2>Sperre aufheben?</h2>
+          <p>„{c.name}“ ist wieder öffentlich sichtbar und kann wieder veröffentlichen. Der Verein erhält eine E-Mail. Pausierte Feeds muss der Verein selbst wieder aktivieren.</p>
+          <form method="post" action={`/admin/vereine/${id}?confirm=unsuspend`} class="confirm-actions">
+            <input type="hidden" name="_action" value="unsuspend" />
+            <button class="btn" type="submit">Sperre aufheben</button>
+            <a class="btn ghost" href={`/admin/vereine/${id}`}>Abbrechen</a>
+          </form>
+        </div>
+      ) : confirm === 'delete' ? (
+        <div class="panel confirm-box danger-box">
+          <h2>Verein löschen?</h2>
+          <p><strong>Das Löschen kann nicht rückgängig gemacht werden.</strong></p>
+          <p>Termine, Mitteilungen, Follower, Feeds und das Konto von „{c.name}“ werden gelöscht. Der Kurzname „{c.slug}“ bleibt gesperrt.</p>
+          <form method="post" action={`/admin/vereine/${id}?confirm=delete`} class="confirm-actions">
+            <input type="hidden" name="_action" value="delete" />
+            <button class="btn danger" type="submit">Verein endgültig löschen</button>
+            <a class="btn ghost" href={`/admin/vereine/${id}`}>Abbrechen</a>
+          </form>
+        </div>
+      ) : actions.length > 0 ? (
+        <div class="panel actions">
+          <h2>{c.status === 'pending' ? 'Prüfen' : 'Moderation'}</h2>
+          {c.status === 'pending' && (
+            <p>Bitte prüfe die Angaben oben. Freischalten und Ablehnen sind nur möglich, solange der Verein in Prüfung ist.</p>
+          )}
+          <div class="confirm-actions">
+            {actions.map((a) => (
+              <a class={actionLinks[a].class} href={`/admin/vereine/${id}?confirm=${a}`}>{actionLinks[a].label}</a>
+            ))}
           </div>
-        )
+        </div>
       ) : (
         <div class="panel">
-          <p>Dieser Verein ist nicht mehr in Prüfung (Status: {statusLabels[c.status] ?? c.status}). Freischalten und Ablehnen sind nur im Status „In Prüfung“ möglich.</p>
-          <p><a class="btn ghost" href="/admin">Zurück zur Übersicht</a></p>
+          <p>Für diesen Verein (Status: {statusLabels[c.status] ?? c.status}) sind keine Aktionen möglich.</p>
+          <p><a class="btn ghost" href="/admin/vereine">Zurück zur Liste</a></p>
         </div>
       )}
     </div>
@@ -256,9 +309,10 @@ const legalFormLabels: Record<string, string> = {
   .error-summary { display: grid; gap: 0.5rem; margin-block-end: 1rem; }
   .actions h2, .confirm-box h2 { font-size: 1.5rem; margin-block-end: 0.75rem; }
   .confirm-box { max-inline-size: 36rem; display: grid; gap: 1rem; }
-  .confirm-box.reject h2 { color: var(--stamp); }
+  .confirm-box.danger-box h2 { color: var(--stamp); }
   .confirm-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
-  .reject-form { display: grid; gap: 1rem; }
+  .reason-form { display: grid; gap: 1rem; }
+  .flash { margin: 0 0 1.5rem; padding: 0.75rem 1rem; background: var(--card); border: 2px solid var(--edge); border-inline-start: 0.6rem solid var(--sign); font-weight: 600; }
   .btn.danger { background: var(--stamp); color: var(--on-rust); }
   .field-error { font: 600 0.875rem var(--body); text-transform: none; letter-spacing: 0; color: var(--stamp); }
   textarea {

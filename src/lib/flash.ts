@@ -16,6 +16,9 @@ export const FLASH_MESSAGES = {
   item_approved: 'Entwurf freigegeben, aber noch nicht veröffentlicht.',
   item_published: 'Veröffentlicht.',
   item_ignored: 'Eintrag ignoriert.',
+  club_suspended: 'Der Verein wurde gesperrt.',
+  club_unsuspended: 'Die Sperre wurde aufgehoben.',
+  club_deleted: 'Der Verein wurde gelöscht.',
 } as const;
 
 export type FlashKey = keyof typeof FLASH_MESSAGES;

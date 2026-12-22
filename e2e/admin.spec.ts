@@ -120,6 +120,65 @@ test('UI-AC27 admin reject requires a reason @nojs', async ({ page, request }) =
   await expect(page.getByText(/Grund/)).toBeVisible();
 });
 
+// The moderation tests use demo_seed clubs no other test relies on; the
+// delete test is irreversible and needs a freshly seeded backend.
+async function openActiveClub(page: Page, name: string) {
+  await adminLogin(page);
+  await expect(page).not.toHaveURL(/\/anmelden/);
+  await page.goto('/admin/vereine?status=active');
+  await page.getByRole('link', { name }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+}
+
+test('UI-AC27 admin suspends and unsuspends a club @nojs', async ({ page }) => {
+  await openActiveClub(page, 'Förderverein Freiwillige Feuerwehr Saarlouis e.V.');
+  const detail = new URL(page.url()).pathname;
+  await expect(page.getByRole('link', { name: 'Sperre aufheben' })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Verein sperren' }).click();
+  await expect(page.getByRole('heading', { name: 'Verein sperren?' })).toBeVisible();
+  // Blank passes the browser's `required`, so the server has to reject it.
+  await page.getByLabel('Grund').fill('   ');
+  await page.getByRole('button', { name: 'Verein sperren' }).click();
+  await expect(page.locator('#reason-error')).toHaveText('Bitte ausfüllen.');
+
+  await page.getByLabel('Grund').fill('E2E-Test: Verstoß gegen die Nutzungsregeln');
+  await page.getByRole('button', { name: 'Verein sperren' }).click();
+  await expect(page).toHaveURL(detail);
+  await expect(page.getByRole('status')).toContainText('gesperrt');
+  await expect(page.locator('.hero .lead')).toContainText('Gesperrt');
+  await expect(page.locator('.hero .lead')).toContainText('Verstoß gegen die Nutzungsregeln');
+  await expect(page.getByRole('link', { name: 'Verein sperren' })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Sperre aufheben' }).click();
+  await expect(page.getByRole('heading', { name: 'Sperre aufheben?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sperre aufheben' }).click();
+  await expect(page).toHaveURL(detail);
+  await expect(page.locator('.hero .lead')).toContainText('Aktiv');
+});
+
+test('UI-AC27 admin deletes a club after an explicit confirmation @nojs', async ({ page }) => {
+  const name = 'Naturfreunde Homburg e.V.';
+  await openActiveClub(page, name);
+  const detail = new URL(page.url()).pathname;
+
+  await page.getByRole('link', { name: 'Verein löschen' }).click();
+  await expect(page.getByRole('heading', { name: 'Verein löschen?' })).toBeVisible();
+  await expect(page.getByText('kann nicht rückgängig gemacht werden')).toBeVisible();
+  await page.getByRole('link', { name: 'Abbrechen' }).click();
+  await expect(page).toHaveURL(detail);
+  await expect(page.locator('.hero .lead')).toContainText('Aktiv');
+
+  await page.getByRole('link', { name: 'Verein löschen' }).click();
+  await page.getByRole('button', { name: 'Verein endgültig löschen' }).click();
+  await expect(page).toHaveURL('/admin/vereine?status=deleted');
+  await expect(page.getByRole('status')).toContainText('gelöscht');
+
+  await page.goto(`${detail}?confirm=delete`);
+  await expect(page.locator('.hero .lead')).toContainText('Gelöscht');
+  await expect(page.getByRole('button', { name: 'Verein endgültig löschen' })).toHaveCount(0);
+});
+
 async function getSessionCookie(page: Page): Promise<string> {
   const cookies = await page.context().cookies();
   const session = cookies.find((c) => c.name === '__Host-session');

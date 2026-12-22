@@ -113,6 +113,12 @@ interface AdminRejectOp {
   responses: { 200: Json<AdminClub> } & AdminErrors;
 }
 
+interface AdminDeleteOp {
+  parameters: { query?: never; header?: never; path: Id; cookie?: never };
+  requestBody?: never;
+  responses: { 204: { headers: { [name: string]: unknown }; content?: never } } & AdminErrors;
+}
+
 /** One feed import operation (backend §5.15.6). */
 type FeedOp<Ok, Body = never, Path = never, Query = never> = {
   parameters: { header?: never; cookie?: never } & ([Path] extends [never] ? { path?: never } : { path: Path }) &
@@ -165,9 +171,10 @@ export interface ExtraPaths {
   '/api/v1/events/{uuid}': PathItem<Get<never, Uuid, Schemas['EventPublic']>>;
   '/api/v1/notes/{uuid}': PathItem<Get<never, Uuid, Schemas['NotePublic']>>;
   '/api/v1/admin/clubs': PathItem<AdminListOp>;
-  '/api/v1/admin/clubs/{id}': PathItem<AdminDetailOp>;
+  '/api/v1/admin/clubs/{id}': Omit<PathItem<AdminDetailOp>, 'delete'> & { delete: AdminDeleteOp };
   '/api/v1/admin/clubs/{id}/approve': PostPathItem<AdminApproveOp>;
   '/api/v1/admin/clubs/{id}/reject': PostPathItem<AdminRejectOp>;
+  '/api/v1/admin/clubs/{id}/suspend': PostPathItem<AdminRejectOp>;
   '/api/v1/auth/register': {
     parameters: { query?: never; header?: never; path?: never; cookie?: never };
     get?: never;
@@ -358,7 +365,7 @@ export interface AdminClubsQuery {
   per_page?: number;
 }
 
-/** Body of `POST /api/v1/admin/clubs/{id}/reject` (backend §5.10.5): required, max 1000. */
+/** Body of `POST /api/v1/admin/clubs/{id}/reject` and `/suspend` (backend §5.10.5): required, max 1000. */
 export interface RejectInput {
   reason: string;
 }
