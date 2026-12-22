@@ -2,6 +2,15 @@
 // Needs a seeded backend on 127.0.0.1:8088 serving /map.geojson.
 import { expect, test } from '@playwright/test';
 
+// `npm start` has no reverse proxy, which serves /map.geojson in production
+// (docs/deploy.md). Stand in for it.
+test.beforeEach(async ({ page }) => {
+  await page.route('**/map.geojson*', async (route) => {
+    const { search } = new URL(route.request().url());
+    await route.fulfill({ response: await route.fetch({ url: `http://127.0.0.1:8088/map.geojson${search}` }) });
+  });
+});
+
 test('UI-AC14 map island renders on the start page with JS', async ({ page }) => {
   await page.goto('/');
   const map = page.locator('[data-map-island]');
@@ -57,8 +66,11 @@ test('UI-AC22 map picker renders on the profile page', async ({ page }) => {
   await page.getByLabel('E-Mail-Adresse').fill('chor@example.org');
   await page.getByLabel('Passwort', { exact: true }).fill('demo-password-123');
   await page.getByRole('button', { name: 'Anmelden' }).click();
+  await expect(page).toHaveURL(/\/verwaltung/);
 
   await page.goto('/verwaltung/profil');
+  // The picker sits in a collapsed section while no coordinates are set.
+  await page.getByText('Koordinaten (optional)').click();
   const picker = page.locator('[data-map-picker]');
   await expect(picker).toBeVisible();
   await expect(picker).toHaveClass(/map-ready/, { timeout: 15000 });
@@ -70,9 +82,11 @@ test('UI-AC22 map picker fallback without JS @nojs', async ({ page }) => {
   await page.getByLabel('E-Mail-Adresse').fill('chor@example.org');
   await page.getByLabel('Passwort', { exact: true }).fill('demo-password-123');
   await page.getByRole('button', { name: 'Anmelden' }).click();
+  await expect(page).toHaveURL(/\/verwaltung/);
 
   await page.goto('/verwaltung/profil');
   // The numeric inputs must be usable without JS
+  await page.getByText('Koordinaten (optional)').click();
   await expect(page.getByLabel('Breitengrad')).toBeVisible();
   await expect(page.getByLabel('Längengrad')).toBeVisible();
   // The map canvas should NOT be visible

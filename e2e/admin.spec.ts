@@ -28,9 +28,9 @@ test('UI-AC27 non-admin gets 403 on /admin @nojs', async ({ page }) => {
 });
 
 test('UI-AC27 unauthenticated /admin redirects to login @nojs', async ({ page }) => {
-  const res = await page.goto('/admin');
-  expect(res!.status()).toBe(303);
-  expect(page.url()).toContain('/anmelden?next=');
+  const res = await page.request.get('/admin', { maxRedirects: 0 });
+  expect(res.status()).toBe(303);
+  expect(res.headers()['location']).toContain('/anmelden?next=');
 });
 
 test('UI-AC27 admin sees pending registrations list @nojs', async ({ page }) => {

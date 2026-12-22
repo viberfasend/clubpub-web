@@ -18,6 +18,18 @@ async function logout(page: Page) {
   await page.getByRole('button', { name: 'Abmelden' }).click();
 }
 
+/** Creates an event of its own and opens its edit page, so tests do not depend
+ *  on seeded events or on each other. */
+async function newEvent(page: Page, name: string) {
+  await page.goto('/verwaltung/termine/neu');
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Beginn').fill('2027-06-16T19:00');
+  await page.getByRole('button', { name: 'Termin anlegen' }).click();
+  await expect(page).toHaveURL('/verwaltung/termine');
+  await page.getByRole('listitem').filter({ hasText: name }).first().getByRole('link', { name: 'Bearbeiten' }).click();
+  await expect(page).toHaveURL(/\/verwaltung\/termine\/[0-9a-f-]+/);
+}
+
 test('UI-AC18 login without JS sets the session cookie and lands in the club area @nojs', async ({ page, context }) => {
   await login(page);
   await expect(page).toHaveURL(/\/verwaltung/);
@@ -43,9 +55,10 @@ test('UI-AC18 logout clears the session @nojs', async ({ page, context }) => {
 
 test('UI-AC19 unauthenticated /verwaltung redirects to /anmelden?next= @nojs', async ({ page }) => {
   for (const path of ['/verwaltung', '/verwaltung/profil', '/verwaltung/termine', '/verwaltung/mitteilungen', '/verwaltung/passwort']) {
-    const res = await page.goto(path);
-    expect(res!.status(), path).toBe(303);
-    expect(page.url(), path).toContain('/anmelden?next=');
+    // page.goto follows redirects, so read the 303 itself.
+    const res = await page.request.get(path, { maxRedirects: 0 });
+    expect(res.status(), path).toBe(303);
+    expect(res.headers()['location'], path).toContain('/anmelden?next=');
   }
 });
 
@@ -61,11 +74,7 @@ test('UI-AC20 club creates an event without JS @nojs', async ({ page }) => {
 
 test('UI-AC20 club edits an event without JS @nojs', async ({ page }) => {
   await login(page);
-  // Find an existing event to edit
-  await page.goto('/verwaltung/termine');
-  const editLink = page.getByRole('link', { name: 'Bearbeiten' }).first();
-  await editLink.click();
-  await expect(page).toHaveURL(/\/verwaltung\/termine\/[0-9a-f-]+/);
+  await newEvent(page, 'Termin zum Bearbeiten');
   await page.getByLabel('Name', { exact: true }).fill('Geänderter Terminname');
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Geänderter Terminname');
@@ -73,27 +82,18 @@ test('UI-AC20 club edits an event without JS @nojs', async ({ page }) => {
 
 test('UI-AC20 club cancels an event with confirm step @nojs', async ({ page }) => {
   await login(page);
-  await page.goto('/verwaltung/termine');
-  await page.getByRole('link', { name: 'Bearbeiten' }).first().click();
+  await newEvent(page, 'Termin zum Absagen');
   const url = page.url();
   await page.getByRole('link', { name: 'Termin absagen' }).click();
   await expect(page).toHaveURL(new RegExp(`${url.replace(/[/]/g, '\\/')}\\?confirm=cancel`));
   await expect(page.getByRole('heading', { name: 'Termin absagen?' })).toBeVisible();
   await page.getByRole('button', { name: 'Termin absagen' }).click();
-  await expect(page.getByText('Abgesagt')).toBeVisible();
+  await expect(page.getByText('Abgesagt').first()).toBeVisible();
 });
 
 test('UI-AC20 club deletes an event with confirm step @nojs', async ({ page }) => {
   await login(page);
-  // First create an event to delete
-  await page.goto('/verwaltung/termine/neu');
-  await page.getByLabel('Name', { exact: true }).fill('Zum Löschen');
-  await page.getByLabel('Beginn').fill('2027-07-01T10:00');
-  await page.getByRole('button', { name: 'Termin anlegen' }).click();
-  await expect(page).toHaveURL('/verwaltung/termine');
-
-  // Now find and delete it
-  await page.getByRole('link', { name: 'Bearbeiten' }).first().click();
+  await newEvent(page, 'Termin zum Löschen');
   await page.getByRole('link', { name: 'Termin löschen' }).click();
   await expect(page.getByRole('heading', { name: 'Termin wirklich löschen?' })).toBeVisible();
   await page.getByRole('button', { name: 'Endgültig löschen' }).click();
@@ -136,14 +136,14 @@ test('UI-AC23 password change without JS; wrong current password shows field err
 
   // Wrong current password
   await page.getByLabel('Aktuelles Passwort').fill('wrong-current');
-  await page.getByLabel('Neues Passwort', { exact: true }).fill('new-secure-password-123');
+  await page.getByLabel(/^Neues Passwort(?! wiederholen)/).fill('new-secure-password-123');
   await page.getByLabel('Neues Passwort wiederholen').fill('new-secure-password-123');
   await page.getByRole('button', { name: 'Passwort ändern' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
 
   // Mismatched new passwords
   await page.getByLabel('Aktuelles Passwort').fill(SEED_PASSWORD);
-  await page.getByLabel('Neues Passwort', { exact: true }).fill('new-secure-password-123');
+  await page.getByLabel(/^Neues Passwort(?! wiederholen)/).fill('new-secure-password-123');
   await page.getByLabel('Neues Passwort wiederholen').fill('different-password-456');
   await page.getByRole('button', { name: 'Passwort ändern' }).click();
   await expect(page.getByText('Die Passwörter stimmen nicht überein')).toBeVisible();
