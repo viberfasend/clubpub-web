@@ -42,7 +42,7 @@ export const FIELD_MESSAGES: Readonly<Record<string, string>> = {
   too_long_duration: 'Ein Termin darf höchstens 14 Tage dauern.',
   invalid_local_time: 'Diese Uhrzeit gibt es wegen der Zeitumstellung nicht.',
   invalid_timezone: 'Unbekannte Zeitzone.',
-  password_too_short: 'Das Passwort muss mindestens 12 Zeichen lang sein.',
+  password_too_short: 'Das Passwort muss mindestens 15 Zeichen lang sein.',
   password_too_long: 'Das Passwort darf höchstens 128 Zeichen lang sein.',
   password_blocked: 'Dieses Passwort ist zu leicht zu erraten. Bitte wähle ein anderes.',
   must_be_https: 'Die Adresse muss mit https:// beginnen.',

@@ -37,6 +37,7 @@ backend spec wins and this document is fixed.
 | 2026-12-21 | S8: Feed import (§5.16) specified and built against backend §5.15.6 (source setup, preview, activation, review queue). Routes `/verwaltung/feeds…`; flash cookie of §2.2 implemented; longer timeout for the preview call (§2.1); field codes of backend §5.15.6 in the error map. UI-AC32–UI-AC36. |
 | 2026-12-22 | S8: "Fetch now" on an active feed source (§5.16), as the backend now has the poll worker and `POST …/poll`; UQ-10 reduced to the pause route; the feed pages are mapped to the backend `[web]` keys `feed_source` and `feed_review` (§4). UI-AC37. |
 | 2026-12-22 | Admin sessions (§5.8, §5.11, §5.13): login leads admins to `/admin`, the header offers the admin area and logout, the club area sends admins to `/admin`; `next` is honoured after the login POST and checked more strictly. UI-AC38. |
+| 2026-12-22 | §5.9 Password forgotten / reset written down as built (`POST /api/v1/auth/password/forgot` and `…/reset`), replacing the pilot notice and the TODO; §1 and §4 updated. Pages with a `?token=` link are `no-store` (§7.7). UI-AC41. |
 
 ### 0.3 Open questions
 
@@ -80,9 +81,8 @@ backend spec wins and this document is fixed.
 - Showcase: Fediverse panel (AS2 JSON plus rendered preview), remote follow,
   calendar and feed subscriptions, handle copy.
 - Club area after login: profile (with map picker), events, announcements,
-  password.
-- Later, as the backend gains the endpoints: password reset,
-  inbox, report form, admin pages (backend §4.1 "Deferred to the MVP").
+  password; password forgotten and reset.
+- Later, as the backend gains the endpoints: inbox, report form, admin pages (backend §4.1 "Deferred to the MVP").
   Registration and email verification are built (S5, backend PR #64).
 - Not in scope: anything the backend does not offer; geocoding (backend
   §5.11.6); analytics; third-party embeds.
@@ -200,8 +200,8 @@ only place where UI paths are written down in code (`src/lib/routes.ts`).
 | `POST /folgen` | – | Remote follow §5.7 | S3 |
 | `/anmelden` | `login` | Login §5.8 | S4 ✅ |
 | `POST /abmelden` | – | Logout §5.8 | S4 ✅ |
-| `/passwort-vergessen` | `forgot_password` | Forgot password §5.9 | S4 (pilot: notice), S5 |
-| `/passwort-zuruecksetzen?token=` | `reset_password` | Reset password §5.9 | S5 |
+| `/passwort-vergessen` | `forgot_password` | Forgot password §5.9 | S5 ✅ |
+| `/passwort-zuruecksetzen?token=` | `reset_password` | Reset password §5.9 | S5 ✅ |
 | `/registrieren` | – | Registration §5.10 | S5 ✅ |
 | `/registrieren/danke` | – | Registration success §5.10 | S5 ✅ |
 | `/registrieren/bestaetigen?token=` | `verify_email` | Email verification §5.10 | S5 ✅ |
@@ -324,11 +324,18 @@ JS, states. `TODO` marks parts to detail in the page's slice.
 
 ### 5.9 Password forgotten / reset
 
-- Pilot: `/passwort-vergessen` explains that the operator resets passwords
-  (contact from `/instance`). MVP: form → `POST /auth/password/forgot`,
-  always the same confirmation.
-- `/passwort-zuruecksetzen?token=`: new password twice → `POST
-  /auth/password/reset`. `TODO` (S5).
+- `/passwort-vergessen` (GET+POST): email form → `POST
+  /api/v1/auth/password/forgot`. Every address, known or not, gets the same
+  confirmation. An empty field is a field error (no backend call);
+  `rate_limited` (3 requests per address and hour) shows the waiting time.
+- `/passwort-zuruecksetzen?token=` (GET+POST): the token travels as a hidden
+  field; new password (min. 15 characters) and repetition → `POST
+  /api/v1/auth/password/reset`. A mismatch and the password policy are field
+  errors, the token stays usable, password values are never rendered again.
+  `invalid_token` and `token_expired` replace the form with the message and a
+  link to `/passwort-vergessen`; so does a missing token. Success: `303` to
+  `/anmelden?reset=success`, which says that the password was changed. The
+  backend ends all sessions of the account.
 
 ### 5.10 Registration
 
@@ -623,6 +630,8 @@ for core content: the core content is the HTML.
 - Public pages without a session: `Cache-Control: public, max-age=60`.
 - Any response for a request with a session cookie: `Cache-Control:
   no-store` (backend §5.10.2).
+- A URL with a `?token=` (mail links: §5.9, §5.10) is answered with
+  `Cache-Control: no-store`.
 - Static assets: hashed file names, `immutable`.
 
 ### 7.8 Regional theme
@@ -731,6 +740,7 @@ Each criterion has a Playwright test (e2e, seeded backend) or a Vitest test
 | UI-AC35 | A club corrects, approves, publishes and ignores drafts without JS; an incomplete draft cannot be approved and names the fields | e2e no-JS + unit | S8 ✅ |
 | UI-AC36 | Activation requires an explicit choice for existing items, and an active source shows no activation form | e2e no-JS | S8 ✅ |
 | UI-AC37 | An active source can be fetched at once without JS and new items reach the review queue; a second fetch within a minute shows the waiting time; a source that is not active has no such button | e2e no-JS | S8 ✅ |
+| UI-AC41 | Password reset works without JS: request, link from the mail, new password, login with it; the old password and session end; mismatch and policy violations are field errors; a used or unknown token offers a new link; an unknown address gets the same confirmation; token pages are `no-store` | e2e no-JS | S5 ✅ |
 | UI-AC27 | Admin can approve, reject, suspend and unsuspend clubs and resolve reports | e2e | S6 |
 | UI-AC38 | An admin lands on `/admin` after login and when visiting `/anmelden` while signed in; the header offers the admin link and logout; club pages send the admin to `/admin`, the password page stays usable; `next` is followed only within this site | e2e no-JS + unit | S6 ✅ |
 

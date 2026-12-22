@@ -1,12 +1,12 @@
 ---
 // Spec: §5.9 Forgot password. GET: form. POST: forward to
 // POST /api/v1/auth/password/forgot. The backend always answers the same
-// (204), so the confirmation never reveals whether the address exists.
+// (202), so the confirmation never reveals whether the address exists.
 import Base from '../layouts/Base.astro';
 import ErrorView from '../components/ErrorView.astro';
 import { api, siteData } from '../lib/load';
 import { backendFor, toApiError, unavailableError, type ApiError } from '../lib/api';
-import { errorMessage } from '../lib/i18n/errors';
+import { errorMessage, fieldMessage } from '../lib/i18n/errors';
 
 const client = api(Astro);
 const site = await siteData(client);
@@ -14,11 +14,17 @@ const site = await siteData(client);
 let error: ApiError | undefined;
 let email = '';
 let sent = false;
+let missing = false;
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   email = String(form.get('email') ?? '').trim();
+}
 
+if (Astro.request.method === 'POST' && !email) {
+  missing = true;
+  Astro.response.status = 422;
+} else if (Astro.request.method === 'POST') {
   const backend = backendFor(Astro);
   try {
     const { error: apiErr, response } = await backend.api.POST('/api/v1/auth/password/forgot', {
@@ -62,7 +68,10 @@ if (Astro.request.method === 'POST') {
           </p>
           <label class="field">E-Mail-Adresse
             <input type="email" name="email" value={email} required autocomplete="username"
-              autocapitalize="none" spellcheck="false" autofocus />
+              autocapitalize="none" spellcheck="false" autofocus
+              aria-invalid={missing ? 'true' : undefined}
+              aria-describedby={missing ? 'email-error' : undefined} />
+            {missing && <span class="field-error" id="email-error">{fieldMessage('required')}</span>}
           </label>
           <button class="btn" type="submit">Link zum Zurücksetzen schicken</button>
           <p class="muted">
@@ -76,5 +85,6 @@ if (Astro.request.method === 'POST') {
 <style>
   .forgot { display: grid; gap: 1rem; max-inline-size: 34rem; }
   .forgot p { margin: 0; }
+  .field-error { font: 600 0.875rem var(--body); text-transform: none; letter-spacing: 0; color: var(--stamp); }
   .success { margin: 0; padding: 0.75rem 1rem; color: var(--land); background: var(--card); border: 2px solid var(--land); font-weight: 600; }
 </style>
