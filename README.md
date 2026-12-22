@@ -21,6 +21,9 @@ headless ActivityPub backend for clubs. Astro with server-side rendering
 | `npm run gen:api` | fetch `openapi.json` from `BACKEND_URL` and regenerate types |
 | `npm run gen:api:types` | regenerate `src/lib/api/schema.d.ts` from the committed `openapi.json` |
 
+CI (`.github/workflows/ci.yml`) runs on every pull request. `CI passed` is the
+one check to require in the branch rules; add each new CI job to its `needs`.
+
 Configuration: environment variables (spec §3), see `.env.example`.
 
 ## Local backend

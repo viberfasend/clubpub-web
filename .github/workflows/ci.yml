@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -38,3 +39,24 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build -t clubpub-web:ci .
+
+  ci-passed:
+    # The only required status check. Every other job in this file belongs in
+    # `needs`. No path filters on `pull_request`: it must report on every PR.
+    name: CI passed
+    if: ${{ always() }}
+    needs: [check, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if a needed job failed or was cancelled
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in
+              success | skipped) ;;
+              *) exit 1 ;;
+            esac
+          done
