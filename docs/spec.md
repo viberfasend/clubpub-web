@@ -449,7 +449,7 @@ non-admins get a 403 page.
   /api/v1/admin/clubs?status=pending`) with name, slug, category, locality,
   registration date and email verification state. Links to the club detail
   page, to `/admin/vereine` for the full list and to `/verwaltung/passwort`.
-  page and to `/admin/vereine` for the full list. Above the list, counts from
+  Above the list, counts from
   `GET /api/v1/admin/stats`: pending registrations and servers with delivery
   failures (linking to `/admin/server`); open reports only when the count is
   above zero, as the backend reports `0` until reports exist.
