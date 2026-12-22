@@ -15,8 +15,8 @@ interface Props {
   center?: [number, number];
   /** Initial zoom level. */
   zoom?: number;
-  /** Height of the map container (CSS length). */
-  height?: string;
+  /** Height of the map; a fixed set, as the CSP forbids inline styles (spec §7.3). */
+  height?: '18rem' | '20rem' | '24rem';
 }
 const {
   dataUrl,
@@ -33,11 +33,11 @@ const {
   data-data-url={dataUrl}
   data-center={JSON.stringify(center)}
   data-zoom={zoom}
+  data-height={height}
   role="region"
   aria-label={label}
-  style={`--map-height: ${height}`}
 >
-  <div class="map-canvas" data-map-canvas aria-hidden="true"></div>
+  <div class="map-canvas" data-map-canvas></div>
   <p class="map-fallback" data-map-fallback>{fallback}</p>
 </div>
 <script>
@@ -47,12 +47,14 @@ const {
 <style>
   .map-island {
     position: relative;
-    block-size: var(--map-height);
+    block-size: 24rem;
     background: var(--card);
     border: 2px solid var(--edge);
     box-shadow: var(--hard);
     overflow: hidden;
   }
+  .map-island[data-height='20rem'] { block-size: 20rem; }
+  .map-island[data-height='18rem'] { block-size: 18rem; }
   /* The canvas stays rendered so MapLibre always measures a real container.
      The fallback overlays it until the map is ready. */
   .map-canvas {

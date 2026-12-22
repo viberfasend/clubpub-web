@@ -4,6 +4,10 @@
 // with popups linking to the UI pages. Keyboard operable (spec §7.2).
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+// MapLibre cannot find its worker inside a bundle; Vite builds it same-origin.
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+
+maplibregl.setWorkerUrl(workerUrl);
 
 interface MapFeatureProperties {
   name?: string;
@@ -24,9 +28,19 @@ interface GeoJsonResponse {
   features: MapFeature[];
 }
 
+/** Resolved value of a colour token (spec §7.9). MapLibre parses its own style
+ *  values and knows neither `var()` nor `light-dark()`, so let the browser
+ *  compute them. (Setting `style.color` from script is allowed by the CSP.) */
+function token(el: HTMLElement, name: string): string {
+  el.style.color = `var(${name})`;
+  const color = getComputedStyle(el).color;
+  el.style.removeProperty('color');
+  return color;
+}
+
 /** Minimal same-origin style: no external tiles, glyphs or sprites (UI-AC10).
  *  A PMTiles basemap can be added as a static asset in a deployment (S7). */
-function baseStyle(): maplibregl.StyleSpecification {
+function baseStyle(el: HTMLElement): maplibregl.StyleSpecification {
   return {
     version: 8,
     name: 'clubpub-base',
@@ -35,7 +49,7 @@ function baseStyle(): maplibregl.StyleSpecification {
       {
         id: 'background',
         type: 'background',
-        paint: { 'background-color': 'var(--map-bg, #e8e4dc)' },
+        paint: { 'background-color': token(el, '--map-bg') },
       },
     ],
   };
@@ -92,7 +106,7 @@ async function initMap(el: HTMLElement): Promise<void> {
   try {
     map = new maplibregl.Map({
       container: canvas,
-      style: baseStyle(),
+      style: baseStyle(el),
       center,
       zoom,
       attributionControl: false,
@@ -132,10 +146,10 @@ async function initMap(el: HTMLElement): Promise<void> {
       source: 'points',
       filter: ['has', 'point_count'],
       paint: {
-        'circle-color': 'var(--map-cluster, #b5502a)',
+        'circle-color': token(el, '--map-cluster'),
         'circle-radius': ['step', ['get', 'point_count'], 16, 10, 22, 50, 28],
         'circle-stroke-width': 2,
-        'circle-stroke-color': 'var(--map-cluster-stroke, #ffffff)',
+        'circle-stroke-color': token(el, '--map-cluster-stroke'),
       },
     });
 
@@ -148,7 +162,7 @@ async function initMap(el: HTMLElement): Promise<void> {
         'text-field': ['get', 'point_count_abbreviated'],
         'text-size': 12,
       },
-      paint: { 'text-color': 'var(--map-cluster-text, #ffffff)' },
+      paint: { 'text-color': token(el, '--map-cluster-text') },
     });
 
     // Single points: smaller circles.
@@ -162,12 +176,12 @@ async function initMap(el: HTMLElement): Promise<void> {
           'match',
           ['get', 'type'],
           'event',
-          'var(--map-event, #1a5c3a)',
-          'var(--map-club, #b5502a)',
+          token(el, '--map-event'),
+          token(el, '--map-club'),
         ],
         'circle-radius': 8,
         'circle-stroke-width': 2,
-        'circle-stroke-color': 'var(--map-point-stroke, #ffffff)',
+        'circle-stroke-color': token(el, '--map-point-stroke'),
       },
     });
 
@@ -248,7 +262,7 @@ async function initPicker(el: HTMLElement): Promise<void> {
   try {
     map = new maplibregl.Map({
       container: canvas,
-      style: baseStyle(),
+      style: baseStyle(el),
       center,
       zoom,
       attributionControl: false,
@@ -263,7 +277,7 @@ async function initPicker(el: HTMLElement): Promise<void> {
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   map.keyboard.enable();
 
-  const marker = new maplibregl.Marker({ draggable: true, color: 'var(--map-cluster, #b5502a)' })
+  const marker = new maplibregl.Marker({ draggable: true, color: token(el, '--map-cluster') })
     .setLngLat(center)
     .addTo(map);
 
