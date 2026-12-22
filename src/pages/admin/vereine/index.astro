@@ -7,6 +7,7 @@ import Pagination from '../../../components/Pagination.astro';
 import { api, load, siteData } from '../../../lib/load';
 import { resolveSession } from '../../../lib/auth';
 import { instantDay } from '../../../lib/format';
+import { takeFlash } from '../../../lib/flash';
 
 const session = await resolveSession(Astro);
 if (!session.me) {
@@ -36,6 +37,7 @@ const [site, clubs] = isAdmin
   : [null, null];
 
 const error = site?.error ?? clubs?.error;
+const flash = error || !isAdmin ? undefined : takeFlash(Astro.cookies);
 
 const statusLabels: Record<string, string> = {
   pending: 'In Prüfung',
@@ -67,6 +69,7 @@ const filterTabs = [
     </div></div>
 
     <div class="wrap section">
+      {flash && <p class="flash" role="status">{flash}</p>}
       <nav class="filter-tabs" aria-label="Status filter">
         {filterTabs.map((tab) => (
           <a
@@ -124,6 +127,7 @@ const filterTabs = [
   </Base>
 )}
 <style>
+  .flash { margin: 0 0 1.5rem; padding: 0.75rem 1rem; background: var(--card); border: 2px solid var(--edge); border-inline-start: 0.6rem solid var(--sign); font-weight: 600; }
   .filter-tabs { display: flex; gap: 0.25rem; flex-wrap: wrap; margin-block-end: 1.5rem; }
   .filter-tabs a {
     padding: 0.5rem 0.8rem; color: var(--ink); text-decoration: none;
