@@ -125,3 +125,51 @@ async function getSessionCookie(page: Page): Promise<string> {
   const session = cookies.find((c) => c.name === '__Host-session');
   return session ? `${session.name}=${session.value}` : '';
 }
+
+test('UI-AC38 admin lands on /admin after login and can log out @nojs', async ({ page }) => {
+  await adminLogin(page);
+  await expect(page).toHaveURL('/admin');
+
+  const nav = page.getByRole('navigation', { name: 'Hauptnavigation' });
+  await expect(nav.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin');
+  await expect(nav.getByRole('link', { name: 'Anmelden' })).toHaveCount(0);
+
+  // Already signed in: the login page leads back to the admin area.
+  await page.goto('/anmelden');
+  await expect(page).toHaveURL('/admin');
+
+  await nav.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page).toHaveURL('/');
+  await expect(nav.getByRole('link', { name: 'Anmelden' })).toBeVisible();
+});
+
+test('UI-AC38 club pages send an admin to /admin, the password page stays @nojs', async ({ page }) => {
+  await adminLogin(page);
+  await expect(page).toHaveURL('/admin');
+
+  for (const path of ['/verwaltung', '/verwaltung/profil', '/verwaltung/termine/neu', '/verwaltung/mitteilungen', '/verwaltung/feeds']) {
+    await page.goto(path);
+    await expect(page, path).toHaveURL('/admin');
+  }
+
+  await page.getByRole('link', { name: 'Passwort ändern' }).click();
+  await expect(page).toHaveURL('/verwaltung/passwort');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Passwort ändern');
+});
+
+test('UI-AC38 login follows next only within this site @nojs', async ({ page, context }) => {
+  const login = async (next: string) => {
+    await context.clearCookies();
+    await page.goto(`/anmelden?next=${encodeURIComponent(next)}`);
+    await page.getByLabel('E-Mail-Adresse').fill(ADMIN_EMAIL);
+    await page.getByLabel('Passwort', { exact: true }).fill(ADMIN_PASSWORD);
+    await page.getByRole('button', { name: 'Anmelden' }).click();
+  };
+
+  await login('/admin/vereine?status=pending');
+  await expect(page).toHaveURL('/admin/vereine?status=pending');
+  for (const next of ['//evil.example', '/\\evil.example', 'https://evil.example/']) {
+    await login(next);
+    await expect(page, next).toHaveURL('/admin');
+  }
+});

@@ -41,11 +41,3 @@ export async function resolveSession(ctx: APIContext): Promise<AuthResult> {
     };
   }
 }
-
-/** Redirect target after login: the `next` query param, or `/verwaltung`. */
-export function loginRedirect(url: URL): string {
-  const next = url.searchParams.get('next');
-  // Only allow same-origin relative paths to prevent open redirects.
-  if (next?.startsWith('/') && !next.startsWith('//')) return next;
-  return '/verwaltung';
-}

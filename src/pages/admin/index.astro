@@ -38,7 +38,10 @@ const error = site?.error ?? clubs?.error;
       <p class="kicker">Admin</p>
       <h1>Anmeldungen</h1>
       <p class="lead">Registrierte Vereine, die auf deine Prüfung warten.</p>
-      <p><a class="btn ghost" href="/admin/vereine">Alle Vereine anzeigen</a></p>
+      <p class="actions">
+        <a class="btn ghost" href="/admin/vereine">Alle Vereine anzeigen</a>
+        <a class="btn ghost" href="/verwaltung/passwort">Passwort ändern</a>
+      </p>
     </div></div>
 
     <div class="wrap section">
@@ -81,6 +84,7 @@ const error = site?.error ?? clubs?.error;
   </Base>
 )}
 <style>
+  .actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
   .table-wrapper {
     overflow: auto; max-inline-size: 100%; container-type: inline-size;
     background: var(--card); border: 2px solid var(--edge); box-shadow: var(--hard);

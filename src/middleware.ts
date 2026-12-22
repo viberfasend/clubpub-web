@@ -1,5 +1,6 @@
 // Security and caching headers. Spec: §7.3, §7.7
 import { defineMiddleware } from 'astro:middleware';
+import { resolveSession } from './lib/auth';
 import { config } from './lib/env';
 import { originAllowed } from './lib/origin';
 
@@ -27,7 +28,13 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     });
   }
 
-  const res = await next();
+  // Spec: §5.11 – admin accounts have no club; only the password page of the
+  // club area works for them.
+  const path = ctx.url.pathname;
+  const clubPage = /^\/verwaltung(\/|$)/.test(path) && !/^\/verwaltung\/passwort\/?$/.test(path);
+  const toAdmin = clubPage && (await resolveSession(ctx)).me?.is_admin;
+
+  const res = toAdmin ? ctx.redirect('/admin', 303) : await next();
   res.headers.set('Referrer-Policy', 'same-origin');
   res.headers.set('X-Content-Type-Options', 'nosniff');
   res.headers.set('X-Frame-Options', 'DENY');
