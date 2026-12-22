@@ -1,13 +1,26 @@
 // Client-side MapLibre GL initialization for the map island (spec §5.15).
 // Bundled by Vite; all assets same-origin (spec §7.3, UI-AC10).
-// The map fetches /map.geojson (proxied to the backend) and renders clusters
+// The basemap is a self-hosted PMTiles archive of the Saarland; the map
+// fetches /map.geojson (proxied to the backend) and renders clusters
 // with popups linking to the UI pages. Keyboard operable (spec §7.2).
 import * as maplibregl from 'maplibre-gl';
+import type { AllPaintProperties } from 'maplibre-gl';
+import { Protocol } from 'pmtiles';
 import 'maplibre-gl/dist/maplibre-gl.css';
 // MapLibre cannot find its worker inside a bundle; Vite builds it same-origin.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { basemapStyle, LABEL_FONT, type MapColors } from './style';
 
 maplibregl.setWorkerUrl(workerUrl);
+
+// PMTiles archives are read through the pmtiles protocol handler (spec §5.15).
+let pmtilesProtocol = false;
+function ensurePmtilesProtocol(): void {
+  if (pmtilesProtocol) return;
+  const protocol = new Protocol();
+  maplibregl.addProtocol('pmtiles', protocol.tile);
+  pmtilesProtocol = true;
+}
 
 interface MapFeatureProperties {
   name?: string;
@@ -38,21 +51,72 @@ function token(el: HTMLElement, name: string): string {
   return color;
 }
 
-/** Minimal same-origin style: no external tiles, glyphs or sprites (UI-AC10).
- *  A PMTiles basemap can be added as a static asset in a deployment (S7). */
-function baseStyle(el: HTMLElement): maplibregl.StyleSpecification {
+/** All map colours resolved from the --map-* design tokens (spec §7.9). */
+function mapColors(el: HTMLElement): MapColors {
   return {
-    version: 8,
-    name: 'clubpub-base',
-    sources: {},
-    layers: [
-      {
-        id: 'background',
-        type: 'background',
-        paint: { 'background-color': token(el, '--map-bg') },
-      },
-    ],
+    background: token(el, '--map-bg'),
+    cluster: token(el, '--map-cluster'),
+    clusterStroke: token(el, '--map-cluster-stroke'),
+    clusterText: token(el, '--map-cluster-text'),
+    event: token(el, '--map-event'),
+    club: token(el, '--map-club'),
+    pointStroke: token(el, '--map-point-stroke'),
+    water: token(el, '--map-water'),
+    waterLine: token(el, '--map-water-line'),
+    green: token(el, '--map-green'),
+    roadMajor: token(el, '--map-road-major'),
+    roadMajorCasing: token(el, '--map-road-major-casing'),
+    roadMedium: token(el, '--map-road-medium'),
+    roadMediumCasing: token(el, '--map-road-medium-casing'),
+    roadMinor: token(el, '--map-road-minor'),
+    placeText: token(el, '--map-place-text'),
+    placeHalo: token(el, '--map-place-halo'),
   };
+}
+
+/** Re-apply every map colour from the design tokens (after a theme toggle).
+ *  Layers not present yet are skipped; they pick up current colours when
+ *  they are added. */
+function applyColors(map: maplibregl.Map, el: HTMLElement): void {
+  const c = mapColors(el);
+  const set = (layer: string, property: string, value: unknown): void => {
+    if (map.getLayer(layer)) map.setPaintProperty(layer, property as keyof AllPaintProperties, value as never);
+  };
+  set('background', 'background-color', c.background);
+  set('green', 'fill-color', c.green);
+  set('water_poly', 'fill-color', c.water);
+  set('water_line', 'line-color', c.waterLine);
+  set('road-major-casing', 'line-color', c.roadMajorCasing);
+  set('road-major', 'line-color', c.roadMajor);
+  set('road-medium-casing', 'line-color', c.roadMediumCasing);
+  set('road-medium', 'line-color', c.roadMedium);
+  set('road-minor', 'line-color', c.roadMinor);
+  for (const id of ['place-city', 'place-town', 'place-village']) {
+    set(id, 'text-color', c.placeText);
+    set(id, 'text-halo-color', c.placeHalo);
+  }
+  set('clusters', 'circle-color', c.cluster);
+  set('clusters', 'circle-stroke-color', c.clusterStroke);
+  set('cluster-count', 'text-color', c.clusterText);
+  set('point', 'circle-color', ['match', ['get', 'type'], 'event', c.event, c.club]);
+  set('point', 'circle-stroke-color', c.pointStroke);
+}
+
+/** Live maps whose colours follow the color scheme (theme toggle). */
+const themedMaps = new Map<maplibregl.Map, HTMLElement>();
+let schemeWatcher = false;
+
+/** Re-resolve the colours of all live maps when the theme changes. The
+ *  theme toggle switches meta[name="color-scheme"]; the OS can also change. */
+function watchScheme(): void {
+  if (schemeWatcher) return;
+  schemeWatcher = true;
+  const refresh = () => {
+    for (const [map, el] of themedMaps) applyColors(map, el);
+  };
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  if (meta) new MutationObserver(refresh).observe(meta, { attributes: true, attributeFilter: ['content'] });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', refresh);
 }
 
 function escapeHtml(s: string): string {
@@ -102,14 +166,15 @@ async function initMap(el: HTMLElement): Promise<void> {
 
   await whenSized(canvas);
 
+  ensurePmtilesProtocol();
   let map: maplibregl.Map;
   try {
     map = new maplibregl.Map({
       container: canvas,
-      style: baseStyle(el),
+      style: basemapStyle(mapColors(el)),
       center,
       zoom,
-      attributionControl: false,
+      attributionControl: { compact: true },
       dragRotate: false,
       pitchWithRotate: false,
       touchPitch: false,
@@ -118,10 +183,14 @@ async function initMap(el: HTMLElement): Promise<void> {
     return; // WebGL unavailable: keep the fallback text visible.
   }
 
+  themedMaps.set(map, el);
+  watchScheme();
+
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   map.keyboard.enable();
 
-  map.on('load', async () => {
+  map.on('style.load', async () => {
+    const c = mapColors(el);
     let geojson: GeoJsonResponse;
     try {
       const res = await fetch(dataUrl, { headers: { Accept: 'application/geo+json, application/json' } });
@@ -146,10 +215,10 @@ async function initMap(el: HTMLElement): Promise<void> {
       source: 'points',
       filter: ['has', 'point_count'],
       paint: {
-        'circle-color': token(el, '--map-cluster'),
+        'circle-color': c.cluster,
         'circle-radius': ['step', ['get', 'point_count'], 16, 10, 22, 50, 28],
         'circle-stroke-width': 2,
-        'circle-stroke-color': token(el, '--map-cluster-stroke'),
+        'circle-stroke-color': c.clusterStroke,
       },
     });
 
@@ -160,9 +229,10 @@ async function initMap(el: HTMLElement): Promise<void> {
       filter: ['has', 'point_count'],
       layout: {
         'text-field': ['get', 'point_count_abbreviated'],
+        'text-font': LABEL_FONT,
         'text-size': 12,
       },
-      paint: { 'text-color': token(el, '--map-cluster-text') },
+      paint: { 'text-color': c.clusterText },
     });
 
     // Single points: smaller circles.
@@ -172,16 +242,10 @@ async function initMap(el: HTMLElement): Promise<void> {
       source: 'points',
       filter: ['!', ['has', 'point_count']],
       paint: {
-        'circle-color': [
-          'match',
-          ['get', 'type'],
-          'event',
-          token(el, '--map-event'),
-          token(el, '--map-club'),
-        ],
+        'circle-color': ['match', ['get', 'type'], 'event', c.event, c.club],
         'circle-radius': 8,
         'circle-stroke-width': 2,
-        'circle-stroke-color': token(el, '--map-point-stroke'),
+        'circle-stroke-color': c.pointStroke,
       },
     });
 
@@ -258,14 +322,15 @@ async function initPicker(el: HTMLElement): Promise<void> {
 
   await whenSized(canvas);
 
+  ensurePmtilesProtocol();
   let map: maplibregl.Map;
   try {
     map = new maplibregl.Map({
       container: canvas,
-      style: baseStyle(el),
+      style: basemapStyle(mapColors(el)),
       center,
       zoom,
-      attributionControl: false,
+      attributionControl: { compact: true },
       dragRotate: false,
       pitchWithRotate: false,
       touchPitch: false,
@@ -273,6 +338,9 @@ async function initPicker(el: HTMLElement): Promise<void> {
   } catch {
     return;
   }
+
+  themedMaps.set(map, el);
+  watchScheme();
 
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   map.keyboard.enable();

@@ -42,15 +42,18 @@ backend spec wins and this document is fixed.
 | 2026-12-22 | S6: suspend, unsuspend and delete a club on `/admin/vereine/{id}` with no-JS confirmation steps (§5.13, part of UI-AC27); the backend API for them exists. Reports stay open. |
 | 2026-12-22 | S6: admin pages for the federation APIs of backend §5.10.3: domain blocks, host health, audit log, and counts on `/admin` (§4, §5.13). UI-AC39. |
 | 2026-12-22 | S8: pause an active feed source (§5.16, backend §5.15.6); resumed with the activation form. UQ-10 closed. UI-AC42. |
+| 2026-12-22 | S7: self-hosted PMTiles basemap for the map island — Saarland extract from Geofabrik OSM via tippecanoe (`scripts/build-basemap.sh`), Noto Sans glyph PBFs (OFL), light/dark `--map-*` tokens, OSM attribution (ADR 0002). UQ-02 closed. UI-AC10, UI-AC14. |
 
 ### 0.3 Open questions
 
 - **UQ-01 Health endpoint.** *Decided 2026-12-15:* `GET /ui-health`, `200 ok`,
   no backend call, not linked. (`/healthz` belongs to the backend; Astro
   ignores page files starting with `_`.)
-- **UQ-02 Basemap source.** Which PMTiles build and style (Protomaps basemap
-  flavour, self-hosted glyphs and sprites) and how the Saarland extract is
-  produced and updated. Decide in S2.
+- **UQ-02 Basemap source.** *Decided 2026-12-22 (ADR 0002):* self-hosted
+  PMTiles vector archive of the Saarland (Geofabrik OSM extract → tippecanoe
+  → PMTiles, `scripts/build-basemap.sh`); labels use self-hosted Noto Sans
+  glyph PBFs (OpenMapTiles release, SIL OFL); no sprite icons. Colours are
+  `--map-*` design tokens with light/dark variants.
 - **UQ-03 Fonts.** *Decided 2026-12-15, revised the same day:* Big Shoulders
   Display (headlines, signs), Atkinson Hyperlegible Next (text), IBM Plex Mono
   (dates, handles). All OFL, bundled from `@fontsource`.
@@ -530,10 +533,16 @@ note points to the list as the full content (backend §5.10.4, spec §7.1).
   origin) with the current filter query string. The response is a GeoJSON
   `FeatureCollection` of points; each feature's properties carry `name`,
   `url` (API `url` field), `type` (`club`/`event`), `category` and `date`.
-- **Basemap:** a minimal same-origin style (background colour only, no
-  external tiles, glyphs or sprites — UI-AC10). A self-hosted PMTiles
-  basemap with glyphs and sprites can be added as static assets in a
-  deployment (S7, UQ-02).
+- **Basemap:** a self-hosted PMTiles vector archive of the Saarland
+  (`public/map/saarland.pmtiles`, zoom 0–14; built by
+  `scripts/build-basemap.sh` from a Geofabrik OSM extract via tippecanoe,
+  ADR 0002). Layers: green areas, water (areas and lines), roads
+  (major/medium/minor with casings) and place labels. Labels use
+  self-hosted Noto Sans glyph PBFs (`public/map/fonts`, SIL OFL); the style
+  uses no sprite icons. All resources are same-origin (UI-AC10); the vector
+  source carries the OpenStreetMap attribution. Colours come from the
+  `--map-*` tokens with light/dark variants and follow the theme toggle
+  (spec §7.9).
 - **Clusters:** points cluster below zoom 14; clicking a cluster zooms in.
   Cluster circles are sized by point count.
 - **Popups:** clicking a point opens a popup with the name and a link to the
