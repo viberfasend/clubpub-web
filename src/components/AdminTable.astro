@@ -1,0 +1,37 @@
+---
+// Scrollable admin table that stacks into cards on narrow containers; cells
+// name their column in `data-label`. Spec: §5.13, §7.2
+interface Props { label: string }
+const { label } = Astro.props;
+---
+<div class="admin-table" tabindex="0" role="region" aria-label={label}>
+  <table><slot /></table>
+</div>
+<style is:global>
+  .admin-table {
+    overflow: auto; max-inline-size: 100%; container-type: inline-size;
+    background: var(--card); border: 2px solid var(--edge); box-shadow: var(--hard);
+  }
+  .admin-table table { border-collapse: collapse; inline-size: 100%; }
+  .admin-table :is(th, td) { padding: 0.75rem 1rem; text-align: start; vertical-align: top; border-block-end: 1px solid var(--rule); overflow-wrap: anywhere; }
+  .admin-table thead th {
+    font: 500 0.75rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--muted); border-block-end: 2px solid var(--edge); white-space: nowrap; overflow-wrap: normal;
+  }
+  .admin-table tbody th { font: 700 1.0625rem var(--body); }
+  .admin-table tbody tr:last-child :is(th, td) { border-block-end: none; }
+  .admin-table tbody tr:hover { background: var(--card-2); }
+
+  @container (width < 48rem) {
+    .admin-table :is(table, tbody, tr, th, td) { display: block; }
+    .admin-table thead { display: none; }
+    .admin-table tbody tr { padding-block: 0.75rem; border-block-end: 2px solid var(--rule); }
+    .admin-table tbody tr:last-child { border-block-end: none; }
+    .admin-table :is(th, td) { border: none; padding: 0.15rem 1rem; }
+    .admin-table tbody th { font-size: 1.25rem; padding-block-end: 0.35rem; }
+    .admin-table td::before {
+      content: attr(data-label) ': ';
+      font: 500 0.75rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+    }
+  }
+</style>

@@ -19,6 +19,8 @@ export const FLASH_MESSAGES = {
   club_suspended: 'Der Verein wurde gesperrt.',
   club_unsuspended: 'Die Sperre wurde aufgehoben.',
   club_deleted: 'Der Verein wurde gelöscht.',
+  domain_blocked: 'Die Domain ist jetzt gesperrt.',
+  domain_unblocked: 'Die Sperre ist aufgehoben.',
 } as const;
 
 export type FlashKey = keyof typeof FLASH_MESSAGES;
