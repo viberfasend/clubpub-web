@@ -40,7 +40,9 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   res.headers.set('X-Frame-Options', 'DENY');
   res.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   const session = ctx.request.headers.get('cookie')?.includes('__Host-session=');
-  const cacheable = ctx.request.method === 'GET' && res.status === 200 && !session;
+  // Spec: §7.7 – a mail-link token in the URL must not end up in a cache.
+  const secret = ctx.url.searchParams.has('token');
+  const cacheable = ctx.request.method === 'GET' && res.status === 200 && !session && !secret;
   res.headers.set('Cache-Control', cacheable ? 'public, max-age=60' : 'no-store');
   return res;
 });

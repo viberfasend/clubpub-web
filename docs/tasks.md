@@ -13,7 +13,7 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 | S2 | Map island: MapLibre, `/map.geojson`, clusters, popups, map picker (PMTiles basemap deferred to S7) | §5.15 | UI-AC10 (map), UI-AC14 |
 | S3 | Fediverse panel, remote follow, subscribe buttons | §5.4–§5.7, §6.4 | UI-AC15–UI-AC17 |
 | S4 | Login, logout, club area (profile, events, announcements, password) — built | §5.8, §5.9 (pilot), §5.11 | UI-AC18–UI-AC23, UI-AC24 |
-| S5 | Registration, verification (built, backend PR #64), password reset | §5.9, §5.10 | UI-AC26 |
+| S5 | Registration, verification (built, backend PR #64), password reset | §5.9, §5.10 | UI-AC26, UI-AC41 |
 | S6 | Admin pages: approval queue, club list with status filters, club detail with approve/reject | §5.13 | UI-AC27 |
 | S7 | Deployment: Dockerfile, compose (backend, UI, Caddy), nightly demo reset | §3, UQ-01 | – |
 | S8 | Feed import: sources, preview, activation, review queue | §5.16 | UI-AC32–UI-AC37 |
@@ -91,6 +91,7 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 - [x] Security: declaration/terms rendered through markdown-it `html: false` (was raw `set:html`) – §5.10, §5.14
 - [x] `REGISTRATION_ENABLED` env var: UI-level kill switch, 404 for all `/registrieren` routes in middleware – §3, §5.10
 - [x] UI-AC26 e2e test (no-JS): registration and verification flow – §8 (`e2e/registration.spec.ts`)
+- [x] Password forgotten / reset: `/passwort-vergessen`, `/passwort-zuruecksetzen`, e2e test (no-JS) – §5.9 (UI-AC41, `e2e/password-reset.spec.ts`)
 
 ## S6 Admin
 
