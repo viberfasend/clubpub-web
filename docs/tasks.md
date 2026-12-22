@@ -102,6 +102,9 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 - [x] Admin sessions: landing on `/admin`, header link and logout, no club pages – §5.8, §5.11 (UI-AC38)
 - [x] `/admin/vereine/{id}`: suspend (with reason), unsuspend, delete with no-JS confirm steps – §5.13
 - [ ] `/admin/meldungen` report management: needs backend API (backend §5.10.3, viberfasend/clubpub#29)
+- [x] Domain blocks `/admin/sperren`, host health `/admin/server`, audit log `/admin/protokoll`, counts on `/admin` – §5.13 (UI-AC39)
+- [ ] Suspend/unsuspend clubs: needs backend API (backend §5.10.3)
+- [ ] `/admin/meldungen` report management: needs backend API (backend §5.10.3)
 
 ## S2 Map island
 
