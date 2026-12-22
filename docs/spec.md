@@ -40,6 +40,7 @@ backend spec wins and this document is fixed.
 | 2026-12-22 | §5.9 Password forgotten / reset written down as built (`POST /api/v1/auth/password/forgot` and `…/reset`), replacing the pilot notice and the TODO; §1 and §4 updated. Pages with a `?token=` link are `no-store` (§7.7). UI-AC41. |
 | 2026-12-22 | Change of the login email in the club area (`/verwaltung/email`, §5.11, backend §5.10.5). The `verify_email` page is shared with registration: neutral wording, and `REGISTRATION_ENABLED=false` no longer blocks it (§5.10). UI-AC40. |
 | 2026-12-22 | S6: suspend, unsuspend and delete a club on `/admin/vereine/{id}` with no-JS confirmation steps (§5.13, part of UI-AC27); the backend API for them exists. Reports stay open. |
+| 2026-12-22 | S6: admin pages for the federation APIs of backend §5.10.3: domain blocks, host health, audit log, and counts on `/admin` (§4, §5.13). UI-AC39. |
 
 ### 0.3 Open questions
 
@@ -217,6 +218,9 @@ only place where UI paths are written down in code (`src/lib/routes.ts`).
 | `/verwaltung/feeds/eintraege`, `/{id}` | `feed_review` (list) | Feed review queue §5.16 | S8 ✅ |
 | `/admin`, `/admin/vereine`, `/admin/vereine/{id}` | `admin_club` | Admin §5.13 | S6 |
 | `/admin/meldungen` | `admin_reports` | Admin reports §5.13 | S6 |
+| `/admin/sperren` | – | Domain blocks §5.13 | S6 ✅ |
+| `/admin/server` | – | Host health §5.13 | S6 ✅ |
+| `/admin/protokoll` | – | Audit log §5.13 | S6 ✅ |
 | `/impressum` | – | Impressum §5.14 | S1 |
 | `/datenschutz` | – | Privacy notice §5.14 | S1 |
 | `/nutzungsregeln` | – | Terms of use §5.14 | S1 |
@@ -445,6 +449,32 @@ non-admins get a 403 page.
   /api/v1/admin/clubs?status=pending`) with name, slug, category, locality,
   registration date and email verification state. Links to the club detail
   page, to `/admin/vereine` for the full list and to `/verwaltung/passwort`.
+  page and to `/admin/vereine` for the full list. Above the list, counts from
+  `GET /api/v1/admin/stats`: pending registrations and servers with delivery
+  failures (linking to `/admin/server`); open reports only when the count is
+  above zero, as the backend reports `0` until reports exist.
+- The overview and the pages below share an admin navigation (Anmeldungen,
+  Vereine, Domain-Sperren, Server, Protokoll).
+- `/admin/sperren` (domain blocks): `GET /api/v1/admin/domain-blocks`, paged,
+  with domain, reason, public note, date and author (`cli` is shown as
+  „Kommandozeile“).
+  - Adding: a form with `domain` (required), `reason` (required, max 1000)
+    and `public_note`. The first submit only checks the input (required
+    fields, length, plain host name, lower-cased, as backend §5.10.5) and
+    shows a confirmation naming the effects (backend §5.11.5: the server is
+    refused, pending deliveries fail, its followers and inbox items are
+    deleted and not restored by unblocking). The second submit sends `POST`.
+    `409` is shown as „schon gesperrt“ at the domain field.
+  - Removing: a link to `?entfernen=<domain>` shows the confirmation, its
+    form sends `DELETE …/{domain}`.
+  - Both work without JS and end with `303` and a flash message (§2.2).
+- `/admin/server` (host health): `GET /api/v1/admin/hosts`, read-only, paged:
+  domain, state as text („Nicht erreichbar“ if `unavailable_since` is set,
+  „Gestört“ if `consecutive_failures > 0`, else „In Ordnung“), consecutive
+  failures, last success, next attempt, pending deliveries.
+- `/admin/protokoll` (audit log): `GET /api/v1/admin/audit-log`, read-only,
+  newest first, paged: time, account, action, target, channel
+  („Weboberfläche“/„Kommandozeile“). Unknown actions are shown as sent.
 - `/admin/vereine` (club list): all clubs with status filter tabs (Alle, In
   Prüfung, Aktiv, Gesperrt, Abgelehnt, Gelöscht). `GET /api/v1/admin/clubs`
   with the `status` query parameter. Paged. Each row links to the detail
@@ -781,6 +811,7 @@ Each criterion has a Playwright test (e2e, seeded backend) or a Vitest test
 | UI-AC40 | A club changes its login email without JS: a wrong password and an invalid address show field errors; the link sent to the new address is confirmed with German wording that fits an email change, also with `REGISTRATION_ENABLED=false` (other `/registrieren` routes stay 404); afterwards login works with the new address only | e2e no-JS + unit | S4 ✅ |
 | UI-AC27 | Admin can approve, reject, suspend and unsuspend clubs and resolve reports | e2e | S6 |
 | UI-AC38 | An admin lands on `/admin` after login and when visiting `/anmelden` while signed in; the header offers the admin link and logout; club pages send the admin to `/admin`, the password page stays usable; `next` is followed only within this site | e2e no-JS + unit | S6 ✅ |
+| UI-AC39 | An admin adds and removes a domain block without JS, each after a confirmation step; host health and audit log are listed, `/admin` shows the counts; non-admins get 403, anonymous visitors are sent to login | e2e no-JS + unit | S6 ✅ |
 
 ## 9. Tests
 
