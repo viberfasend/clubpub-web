@@ -24,6 +24,7 @@ const loadError = site.error;
 
 let error: ApiError | undefined;
 let saved = false;
+let mismatch = false;
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
@@ -32,11 +33,12 @@ if (Astro.request.method === 'POST') {
   const repeat = String(form.get('repeat') ?? '');
 
   if (newPw !== repeat) {
+    mismatch = true;
     error = {
       status: 422,
       error: 'validation_failed',
-      message: 'Die Passwörter stimmen nicht überein.',
-      fields: { repeat: 'invalid_format' },
+      message: '',
+      fields: {},
     };
     Astro.response.status = 422;
   } else {
@@ -59,6 +61,7 @@ if (Astro.request.method === 'POST') {
 }
 
 const fields = error ? fieldMessages(error) : {};
+if (mismatch) fields.repeat = 'Die Passwörter stimmen nicht überein.';
 ---
 {loadError || !site.instance ? <ErrorView error={loadError ?? { status: 500, error: 'internal' }} /> : (
 <Base title="Passwort ändern" site={site.instance.name} theme={site.theme}>
