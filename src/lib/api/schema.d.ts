@@ -443,6 +443,133 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clubs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v1/clubs?category=&place=&q=&page=&per_page=` – active clubs
+         *     (§5.10.3); filters per §5.9.1 (`category`, `place`), search `q` on name
+         *     and locality (§5.10.1), paging.
+         * @description Spec: §5.10.1, §5.10.3, §5.9.1
+         */
+        get: operations["clubs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clubs/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v1/clubs/{slug}` – club profile with follower count and
+         *     handle; `404` for unknown or non-active clubs (§5.9.2).
+         * @description Spec: §5.10.3, §5.9.2
+         */
+        get: operations["club_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clubs/{slug}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v1/clubs/{slug}/events` – upcoming events of the club
+         *     (§5.10.3), §5.9.1 parameters, paging.
+         * @description Spec: §5.10.3, §5.9.1
+         */
+        get: operations["club_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clubs/{slug}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v1/clubs/{slug}/notes` – announcements of the club, newest
+         *     first (§5.10.3), paging.
+         * @description Spec: §5.10.3
+         */
+        get: operations["club_notes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v1/events` – §5.9.1 parameters except `limit`, plus `q`
+         *     (name, location name, locality, club name; §5.10.1) and paging.
+         * @description Spec: §5.10.1, §5.10.3, §5.9.1
+         */
+        get: operations["events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v1/events/{uuid}` – single event; deleted → `410`
+         *     (§5.10.3).
+         * @description Spec: §5.10.3
+         */
+        get: operations["event_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/instance": {
         parameters: {
             query?: never;
@@ -768,6 +895,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/feed-sources/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * `POST /api/v1/me/feed-sources/{id}/pause` – stops polling an `active`
+         *     source until the owner activates it again. Any other source state →
+         *     `409 invalid_state`. Answers `200` with the source.
+         * @description Spec: §5.15.6, §5.15.5
+         */
+        post: operations["pause_feed_source"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/feed-sources/{id}/poll": {
         parameters: {
             query?: never;
@@ -930,6 +1079,26 @@ export interface paths {
          * @description Spec: §5.10.3, §5.10.5, §5.11.2, §5.11.7
          */
         put: operations["change_password"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notes/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v1/notes/{uuid}` – single announcement; deleted → `410`.
+         * @description Spec: §5.10.3
+         */
+        get: operations["note_detail"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1623,6 +1792,39 @@ export interface components {
          *
          *     Spec: §5.10.1
          */
+        Page_ClubPublic: {
+            items: {
+                address: components["schemas"]["Address"];
+                ap_id: string;
+                category: string;
+                created_at: string;
+                /** Format: int64 */
+                follower_count: number;
+                handle: string;
+                legal_form?: string | null;
+                location?: null | components["schemas"]["Location"];
+                name: string;
+                register_court?: string | null;
+                register_nr?: string | null;
+                slug: string;
+                summary_html: string;
+                /** Format: int64 */
+                upcoming_event_count: number;
+                url: string;
+                website?: string | null;
+            }[];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            per_page: number;
+            /** Format: int64 */
+            total: number;
+        };
+        /**
+         * @description Paged list response (§5.10.1): `{"items", "page", "per_page", "total"}`.
+         *
+         *     Spec: §5.10.1
+         */
         Page_DomainBlockView: {
             items: {
                 created_at: string;
@@ -1664,6 +1866,43 @@ export interface components {
                 published: string;
                 /** Format: int64 */
                 sequence: number;
+                start: string;
+                start_local: string;
+                status: string;
+                timezone: string;
+                updated?: string | null;
+                url: string;
+                uuid: string;
+            }[];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            per_page: number;
+            /** Format: int64 */
+            total: number;
+        };
+        /**
+         * @description Paged list response (§5.10.1): `{"items", "page", "per_page", "total"}`.
+         *
+         *     Spec: §5.10.1
+         */
+        Page_EventPublic: {
+            items: {
+                all_day: boolean;
+                /** Format: int64 */
+                announces_count: number;
+                ap_id: string;
+                category: string;
+                category_own?: string | null;
+                club: components["schemas"]["ClubRef"];
+                description_html: string;
+                end?: string | null;
+                end_local?: string | null;
+                /** Format: int64 */
+                likes_count: number;
+                location: components["schemas"]["EventLocation"];
+                name: string;
+                published: string;
                 start: string;
                 start_local: string;
                 status: string;
@@ -1823,6 +2062,32 @@ export interface components {
                 published: string;
                 /** Format: int64 */
                 sequence: number;
+                updated?: string | null;
+                url: string;
+                uuid: string;
+            }[];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            per_page: number;
+            /** Format: int64 */
+            total: number;
+        };
+        /**
+         * @description Paged list response (§5.10.1): `{"items", "page", "per_page", "total"}`.
+         *
+         *     Spec: §5.10.1
+         */
+        Page_NotePublic: {
+            items: {
+                /** Format: int64 */
+                announces_count: number;
+                ap_id: string;
+                club: components["schemas"]["ClubRef"];
+                content_html: string;
+                /** Format: int64 */
+                likes_count: number;
+                published: string;
                 updated?: string | null;
                 url: string;
                 uuid: string;
@@ -2783,6 +3048,218 @@ export interface operations {
             };
         };
     };
+    clubs: {
+        parameters: {
+            query?: {
+                /** @description §5.9.6 slugs, comma-separated */
+                category?: string;
+                place?: string;
+                /** @description 2–100 chars, name/locality */
+                q?: string;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ClubPublic"];
+                };
+            };
+            /** @description invalid parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    club_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClubPublic"];
+                };
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    club_events: {
+        parameters: {
+            query?: {
+                category?: string;
+                place?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_EventPublic"];
+                };
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    club_notes: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_NotePublic"];
+                };
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    events: {
+        parameters: {
+            query?: {
+                category?: string;
+                place?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_EventPublic"];
+                };
+            };
+            /** @description invalid parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    event_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventPublic"];
+                };
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     instance: {
         parameters: {
             query?: never;
@@ -3724,6 +4201,63 @@ export interface operations {
             };
         };
     };
+    pause_feed_source: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedSourceJson"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description club_suspended */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description invalid_state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     poll_feed_source: {
         parameters: {
             query?: never;
@@ -4194,6 +4728,45 @@ export interface operations {
             };
             /** @description policy */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    note_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotePublic"];
+                };
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description gone */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
