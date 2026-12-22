@@ -34,7 +34,7 @@ test.beforeAll(async () => {
     item('Sommerfest', 'Termine', `<ev:startdate>${start}T14:00</ev:startdate><ev:location>Turnhalle</ev:location>`) +
     item('Trikots', 'News') + item('Unklar', 'Sonstiges') + item('Werbung', 'News'));
   server = createServer((req, res) => {
-    if (req.url === '/feed') res.writeHead(200, { 'content-type': 'application/rss+xml' }).end(xml);
+    if (req.url?.split('?')[0] === '/feed') res.writeHead(200, { 'content-type': 'application/rss+xml' }).end(xml);
     else if (req.url === '/live') {
       res.writeHead(200, { 'content-type': 'application/rss+xml' })
         .end(rss(item('Altbestand', 'News') + (live ? item('Nachzug', 'News') : '')));
@@ -142,6 +142,33 @@ test.describe('feed import enabled', () => {
     await page.getByRole('link', { name: 'Abbrechen' }).click();
     await removeSource(page);
     await expect(page.getByText(`${base}/html`)).toHaveCount(0);
+  });
+
+  test('UI-AC42 an active source can be paused and activated again @nojs', async ({ page }) => {
+    await addSource(page, `${base}/feed?pause`);
+    const activate = async () => {
+      await page.getByLabel(/Zum Prüfen liegen lassen/).check();
+      await page.getByRole('button', { name: 'Feed aktivieren' }).click();
+      await expect(page.getByRole('status')).toHaveText('Feed aktiviert.');
+    };
+    await page.getByRole('button', { name: 'Vorschau abrufen' }).click();
+    await expect(page).toHaveURL(/\/verwaltung\/feeds\/eintraege\?source_id=/);
+    await page.goBack();
+    const source = page.url();
+    await expect(page.getByRole('button', { name: 'Pausieren' })).toHaveCount(0);
+    await activate();
+
+    await page.getByRole('button', { name: 'Pausieren' }).click();
+    await expect(page).toHaveURL(source);
+    await expect(page.getByRole('status')).toContainText('Feed pausiert');
+    await expect(page.locator('.badge.paused')).toHaveText('Pausiert');
+    await expect(page.getByRole('button', { name: 'Jetzt abrufen' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Pausieren' })).toHaveCount(0);
+    await expect(page.getByText('während der Pause')).toBeVisible();
+
+    await activate();
+    await expect(page.getByRole('button', { name: 'Pausieren' })).toBeVisible();
+    await removeSource(page);
   });
 
   test('UI-AC34 UI-AC35 UI-AC36 preview, review, publish and activate @nojs', async ({ page }) => {

@@ -41,6 +41,7 @@ backend spec wins and this document is fixed.
 | 2026-12-22 | Change of the login email in the club area (`/verwaltung/email`, §5.11, backend §5.10.5). The `verify_email` page is shared with registration: neutral wording, and `REGISTRATION_ENABLED=false` no longer blocks it (§5.10). UI-AC40. |
 | 2026-12-22 | S6: suspend, unsuspend and delete a club on `/admin/vereine/{id}` with no-JS confirmation steps (§5.13, part of UI-AC27); the backend API for them exists. Reports stay open. |
 | 2026-12-22 | S6: admin pages for the federation APIs of backend §5.10.3: domain blocks, host health, audit log, and counts on `/admin` (§4, §5.13). UI-AC39. |
+| 2026-12-22 | S8: pause an active feed source (§5.16, backend §5.15.6); resumed with the activation form. UQ-10 closed. UI-AC42. |
 
 ### 0.3 Open questions
 
@@ -72,10 +73,8 @@ backend spec wins and this document is fixed.
 - **UQ-09 Demo flag in the backend.** *Decided 2026-12-15 with the backend:*
   no; the demo flag is UI-only (`DEMO_MODE`). Operator text belongs in
   `[instance] description`.
-- **UQ-10 Feed import, pausing.** The backend has no route to pause a source
-  (F-11). The UI shows no pause button until the API offers one.
-- **UQ-06 Source link.** URL of the public repository for the AGPL footer
-  link (`SOURCE_URL`); the repository is local only for now.
+- **UQ-10 Feed import, pausing.** *Decided 2026-12-22:* the backend has
+  `POST …/pause` (backend §5.15.6); the source page offers it (§5.16).
 
 ## 1. Scope
 
@@ -583,6 +582,10 @@ messages use the flash cookie (§2.2). Everything works without JS.
   it offers `poll` ("Jetzt abrufen") instead. The backend only queues the
   fetch (`202`), so the message says that new items appear shortly and the
   page must be reloaded. At most one per minute: `429` shows the waiting time.
+  An `active` source also offers `pause` ("Pausieren", no confirmation, as
+  nothing is lost). A `paused` source has the activation form again, with a
+  note that the first fetch treats entries published during the pause as new
+  unless the preview is run first (backend §5.15.6).
 - `/verwaltung/feeds/eintraege` (GET): drafts, filters `status` (default
   `pending`) and `source_id`, paged. Each row shows the title, suggested kind,
   source date and problems in German.
@@ -809,6 +812,7 @@ Each criterion has a Playwright test (e2e, seeded backend) or a Vitest test
 | UI-AC37 | An active source can be fetched at once without JS and new items reach the review queue; a second fetch within a minute shows the waiting time; a source that is not active has no such button | e2e no-JS | S8 ✅ |
 | UI-AC41 | Password reset works without JS: request, link from the mail, new password, login with it; the old password and session end; mismatch and policy violations are field errors; a used or unknown token offers a new link; an unknown address gets the same confirmation; token pages are `no-store` | e2e no-JS | S5 ✅ |
 | UI-AC40 | A club changes its login email without JS: a wrong password and an invalid address show field errors; the link sent to the new address is confirmed with German wording that fits an email change, also with `REGISTRATION_ENABLED=false` (other `/registrieren` routes stay 404); afterwards login works with the new address only | e2e no-JS + unit | S4 ✅ |
+| UI-AC42 | An active source can be paused without JS; it then shows as paused, cannot be fetched and offers activation again, saying what happens to entries published meanwhile | e2e no-JS | S8 ✅ |
 | UI-AC27 | Admin can approve, reject, suspend and unsuspend clubs and resolve reports | e2e | S6 |
 | UI-AC38 | An admin lands on `/admin` after login and when visiting `/anmelden` while signed in; the header offers the admin link and logout; club pages send the admin to `/admin`, the password page stays usable; `next` is followed only within this site | e2e no-JS + unit | S6 ✅ |
 | UI-AC39 | An admin adds and removes a domain block without JS, each after a confirmation step; host health and audit log are listed, `/admin` shows the counts; non-admins get 403, anonymous visitors are sent to login | e2e no-JS + unit | S6 ✅ |
