@@ -14,7 +14,8 @@ export interface Config {
   demo: boolean;
   /**
    * Whether the registration pages (/registrieren…) are enabled.
-   * When false, all registration routes return 404 and no backend call is made.
+   * When false, the registration routes return 404 and no backend call is made
+   * (except the email confirmation page, spec §5.10).
    * Independent of the backend's `[instance] registration_open` — this is a
    * UI-level kill switch (spec §3, §5.10).
    */
