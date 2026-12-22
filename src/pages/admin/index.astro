@@ -1,7 +1,8 @@
 ---
-// Spec: §5.13 Admin overview. Lists pending club registrations.
+// Spec: §5.13 Admin overview. Counts and pending club registrations.
 // Requires an admin session; logged in without the admin role → 403.
 import Base from '../../layouts/Base.astro';
+import AdminNav from '../../components/AdminNav.astro';
 import ErrorView from '../../components/ErrorView.astro';
 import Pagination from '../../components/Pagination.astro';
 import { api, load, siteData } from '../../lib/load';
@@ -19,18 +20,19 @@ const page = Math.max(1, Math.floor(Number(Astro.url.searchParams.get('page')) |
 
 // No backend calls for non-admins: the 403 page needs no data.
 const client = api(Astro);
-const [site, clubs] = isAdmin
+const [site, clubs, stats] = isAdmin
   ? await Promise.all([
       siteData(client),
       load(client.GET('/api/v1/admin/clubs', { params: { query: { status: 'pending', page, per_page: 20 } } })),
+      load(client.GET('/api/v1/admin/stats')),
     ])
-  : [null, null];
+  : [null, null, null];
 
-const error = site?.error ?? clubs?.error;
+const error = site?.error ?? clubs?.error ?? stats?.error;
 ---
 {!isAdmin ? (
   <ErrorView error={{ status: 403, error: 'forbidden' }} />
-) : error || !site?.instance || !clubs?.data ? (
+) : error || !site?.instance || !clubs?.data || !stats?.data ? (
   <ErrorView error={error ?? { status: 500, error: 'internal' }} site={site?.instance?.name} />
 ) : (
   <Base title="Anmeldungen prüfen" site={site.instance.name} theme={site.theme}>
@@ -43,8 +45,15 @@ const error = site?.error ?? clubs?.error;
         <a class="btn ghost" href="/verwaltung/passwort">Passwort ändern</a>
       </p>
     </div></div>
+    <AdminNav />
 
     <div class="wrap section">
+      <ul class="stats">
+        <li class="panel"><strong>{stats.data.pending_clubs}</strong> Anmeldungen in Prüfung</li>
+        <li class="panel"><a href="/admin/server"><strong>{stats.data.failing_hosts}</strong> Server mit Zustellfehlern</a></li>
+        {stats.data.open_reports > 0 && <li class="panel"><strong>{stats.data.open_reports}</strong> offene Meldungen</li>}
+      </ul>
+
       {clubs.data.items.length === 0 ? (
         <div class="panel">
           <p>Keine offenen Anmeldungen. Alle registrierten Vereine sind geprüft.</p>
@@ -85,6 +94,10 @@ const error = site?.error ?? clubs?.error;
 )}
 <style>
   .actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+  .stats { display: flex; flex-wrap: wrap; gap: 1.5rem; list-style: none; padding: 0; margin-block: 0 2rem; }
+  .stats li { min-inline-size: 14rem; }
+  .stats strong { display: block; font: 800 3rem var(--display); }
+  .stats a { display: block; }
   .table-wrapper {
     overflow: auto; max-inline-size: 100%; container-type: inline-size;
     background: var(--card); border: 2px solid var(--edge); box-shadow: var(--hard);

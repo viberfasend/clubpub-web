@@ -1,0 +1,28 @@
+---
+// Navigation between the admin pages. Spec: §5.13
+const links = [
+  ['/admin', 'Anmeldungen'],
+  ['/admin/vereine', 'Vereine'],
+  ['/admin/sperren', 'Domain-Sperren'],
+  ['/admin/server', 'Server'],
+  ['/admin/protokoll', 'Protokoll'],
+];
+---
+<nav aria-label="Admin">
+  <ul class="wrap">
+    {links.map(([href, label]) => (
+      <li><a href={href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>{label}</a></li>
+    ))}
+  </ul>
+</nav>
+<style>
+  nav { border-block-end: 2px solid var(--rule); }
+  ul { display: flex; flex-wrap: wrap; gap: 0.25rem; list-style: none; padding: 0; margin-block: 0; }
+  a {
+    display: block; padding: 0.75rem 0.8rem; color: var(--ink); text-decoration: none;
+    font: 800 1rem var(--display); text-transform: uppercase; letter-spacing: 0.06em;
+    border-block-end: 3px solid transparent;
+  }
+  a:hover { border-color: var(--rule); }
+  a[aria-current] { border-color: var(--rust); }
+</style>

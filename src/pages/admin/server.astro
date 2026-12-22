@@ -1,0 +1,90 @@
+---
+// Spec: §5.13 Host health, read-only. Admin session required.
+import Base from '../../layouts/Base.astro';
+import AdminNav from '../../components/AdminNav.astro';
+import AdminTable from '../../components/AdminTable.astro';
+import ErrorView from '../../components/ErrorView.astro';
+import Pagination from '../../components/Pagination.astro';
+import { api, load, siteData } from '../../lib/load';
+import { resolveSession } from '../../lib/auth';
+import { instantTime } from '../../lib/format';
+
+const session = await resolveSession(Astro);
+if (!session.me) {
+  const next = encodeURIComponent(Astro.url.pathname + Astro.url.search);
+  return Astro.redirect(`/anmelden?next=${next}`, 303);
+}
+
+const isAdmin = session.me.is_admin;
+const page = Math.max(1, Math.floor(Number(Astro.url.searchParams.get('page')) || 1));
+
+// No backend calls for non-admins: the 403 page needs no data.
+const client = api(Astro);
+const [site, hosts] = isAdmin
+  ? await Promise.all([
+      siteData(client),
+      load(client.GET('/api/v1/admin/hosts', { params: { query: { page, per_page: 50 } } })),
+    ])
+  : [null, null];
+
+const error = site?.error ?? hosts?.error;
+const when = (at?: string | null) => (at ? instantTime(at, site!.zone) : '–');
+---
+{!isAdmin ? (
+  <ErrorView error={{ status: 403, error: 'forbidden' }} />
+) : error || !site?.instance || !hosts?.data ? (
+  <ErrorView error={error ?? { status: 500, error: 'internal' }} site={site?.instance?.name} />
+) : (
+  <Base title="Server" site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap">
+      <p class="kicker">Admin</p>
+      <h1>Server</h1>
+      <p class="lead">Server im Fediverse, an die diese Instanz zustellt, und ob sie erreichbar sind.</p>
+    </div></div>
+    <AdminNav />
+
+    <div class="wrap section">
+      {hosts.data.items.length === 0 ? (
+        <div class="panel"><p>Noch keine Einträge. Sie entstehen mit der ersten Zustellung.</p></div>
+      ) : (
+        <>
+          <AdminTable label="Erreichbarkeit der Server">
+            <thead>
+              <tr>
+                <th scope="col">Domain</th>
+                <th scope="col">Zustand</th>
+                <th scope="col">Fehler in Folge</th>
+                <th scope="col">Zuletzt erfolgreich</th>
+                <th scope="col">Nächster Versuch</th>
+                <th scope="col">Offene Zustellungen</th>
+              </tr>
+            </thead>
+            <tbody>
+              {hosts.data.items.map((h) => (
+                <tr>
+                  <th scope="row">{h.domain}</th>
+                  <td data-label="Zustand">
+                    {h.unavailable_since ? (
+                      <strong class="bad">Nicht erreichbar seit {when(h.unavailable_since)}</strong>
+                    ) : h.consecutive_failures > 0 ? (
+                      <strong class="warn">Gestört</strong>
+                    ) : 'In Ordnung'}
+                  </td>
+                  <td data-label="Fehler in Folge">{h.consecutive_failures}</td>
+                  <td data-label="Zuletzt erfolgreich">{when(h.last_success_at)}</td>
+                  <td data-label="Nächster Versuch">{when(h.next_probe_at)}</td>
+                  <td data-label="Offene Zustellungen">{h.pending_jobs}</td>
+                </tr>
+              ))}
+            </tbody>
+          </AdminTable>
+          <Pagination page={hosts.data.page} perPage={hosts.data.per_page} total={hosts.data.total} query={{}} />
+        </>
+      )}
+    </div>
+  </Base>
+)}
+<style>
+  .bad { color: var(--stamp); }
+  .warn { color: var(--rust); }
+</style>

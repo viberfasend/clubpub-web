@@ -1,0 +1,211 @@
+---
+// Spec: §5.13 Domain blocks. Admin session required.
+// Add: POST _action=review shows the confirmation, _action=block sends it.
+// Remove: ?entfernen=<domain> shows the confirmation, _action=unblock sends it.
+import Base from '../../layouts/Base.astro';
+import AdminNav from '../../components/AdminNav.astro';
+import AdminTable from '../../components/AdminTable.astro';
+import ErrorSummary from '../../components/ErrorSummary.astro';
+import ErrorView from '../../components/ErrorView.astro';
+import Field from '../../components/Field.astro';
+import Pagination from '../../components/Pagination.astro';
+import { api, load, siteData } from '../../lib/load';
+import { backendFor, toApiError, unavailableError, type ApiError } from '../../lib/api';
+import { resolveSession } from '../../lib/auth';
+import { normalizeDomain } from '../../lib/domain';
+import { setFlash, takeFlash } from '../../lib/flash';
+import { instantDay } from '../../lib/format';
+import { fieldMessages } from '../../lib/i18n/errors';
+
+const session = await resolveSession(Astro);
+if (!session.me) {
+  const next = encodeURIComponent(Astro.url.pathname + Astro.url.search);
+  return Astro.redirect(`/anmelden?next=${next}`, 303);
+}
+
+const isAdmin = session.me.is_admin;
+const page = Math.max(1, Math.floor(Number(Astro.url.searchParams.get('page')) || 1));
+
+let error: ApiError | undefined;
+let alreadyBlocked = false;
+let confirmBlock = false;
+let input = { domain: '', reason: '', public_note: '' };
+
+if (Astro.request.method === 'POST' && isAdmin) {
+  const form = await Astro.request.formData();
+  const text = (name: string) => String(form.get(name) ?? '').trim();
+  const action = text('_action');
+  const backend = backendFor(Astro);
+  try {
+    if (action === 'unblock') {
+      const { error: apiErr, response } = await backend.api.DELETE('/api/v1/admin/domain-blocks/{domain}', {
+        params: { path: { domain: text('domain') } },
+      });
+      if (response.ok) {
+        setFlash(Astro.cookies, 'domain_unblocked');
+        return Astro.redirect('/admin/sperren', 303);
+      }
+      error = toApiError(response, apiErr);
+    } else {
+      input = { domain: text('domain'), reason: text('reason'), public_note: text('public_note') };
+      const domain = normalizeDomain(input.domain);
+      const fields: Record<string, string> = {};
+      if (!input.domain) fields.domain = 'required';
+      else if (!domain) fields.domain = 'invalid_format';
+      if (!input.reason) fields.reason = 'required';
+      // Characters, not UTF-16 units, as the backend counts.
+      else if ([...input.reason].length > 1000) fields.reason = 'too_long';
+      if (Object.keys(fields).length > 0) {
+        error = { status: 422, error: 'validation_failed', message: '', fields };
+      } else if (action === 'block') {
+        input.domain = domain!;
+        const { error: apiErr, response } = await backend.api.POST('/api/v1/admin/domain-blocks', {
+          body: { domain: input.domain, reason: input.reason, public_note: input.public_note || null },
+        });
+        if (response.ok) {
+          setFlash(Astro.cookies, 'domain_blocked');
+          return Astro.redirect('/admin/sperren', 303);
+        }
+        error = toApiError(response, apiErr);
+        alreadyBlocked = response.status === 409;
+      } else {
+        input.domain = domain!;
+        confirmBlock = true;
+      }
+    }
+  } catch (err) {
+    error = unavailableError(err);
+  }
+  if (error) Astro.response.status = error.status;
+}
+
+// No backend calls for non-admins: the 403 page needs no data.
+const client = api(Astro);
+const [site, blocks] = isAdmin
+  ? await Promise.all([
+      siteData(client),
+      load(client.GET('/api/v1/admin/domain-blocks', { params: { query: { page, per_page: 50 } } })),
+    ])
+  : [null, null];
+
+const loadError = site?.error ?? blocks?.error;
+const flash = takeFlash(Astro.cookies);
+const remove = Astro.request.method === 'GET' ? Astro.url.searchParams.get('entfernen') : null;
+
+const fields = error ? fieldMessages(error) : {};
+if (alreadyBlocked) fields.domain = 'Diese Domain ist schon gesperrt.';
+const labels = { domain: 'Domain', reason: 'Grund', public_note: 'Öffentlicher Hinweis' };
+const author = (by?: string | null) => (by === 'cli' ? 'Kommandozeile' : by ?? '–');
+---
+{!isAdmin ? (
+  <ErrorView error={{ status: 403, error: 'forbidden' }} />
+) : loadError || !site?.instance || !blocks?.data ? (
+  <ErrorView error={loadError ?? { status: 500, error: 'internal' }} site={site?.instance?.name} />
+) : (
+  <Base title="Domain-Sperren" site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap">
+      <p class="kicker">Admin</p>
+      <h1>Domain-Sperren</h1>
+      <p class="lead">Server im Fediverse, mit denen diese Instanz nichts austauscht.</p>
+    </div></div>
+    <AdminNav />
+
+    <div class="wrap section stack">
+      {flash && <p class="panel" role="status">{flash}</p>}
+      {alreadyBlocked ? (
+        <div class="error" role="alert"><a href="#domain">Domain</a>: {fields.domain}</div>
+      ) : error && <ErrorSummary error={error} labels={labels} />}
+
+      {confirmBlock ? (
+        <div class="panel confirm">
+          <h2>{input.domain} sperren?</h2>
+          <p>Anfragen von diesem Server und seinen Subdomains werden abgewiesen, und es wird nichts mehr dorthin zugestellt. Offene Zustellungen schlagen fehl. Follower und eingegangene Beiträge von dort werden gelöscht – auch ein späteres Aufheben der Sperre stellt sie nicht wieder her.</p>
+          <dl>
+            <dt>Grund</dt><dd>{input.reason}</dd>
+            <dt>Öffentlicher Hinweis</dt><dd>{input.public_note || '–'}</dd>
+          </dl>
+          <form method="post" action="/admin/sperren" class="actions">
+            <input type="hidden" name="_action" value="block" />
+            <input type="hidden" name="domain" value={input.domain} />
+            <input type="hidden" name="reason" value={input.reason} />
+            <input type="hidden" name="public_note" value={input.public_note} />
+            <button class="btn danger" type="submit">Domain sperren</button>
+            <a class="btn ghost" href="/admin/sperren">Abbrechen</a>
+          </form>
+        </div>
+      ) : remove ? (
+        <div class="panel confirm">
+          <h2>Sperre für {remove} aufheben?</h2>
+          <p>Der Server kann dann wieder Anfragen stellen und beliefert werden. Gelöschte Follower und Beiträge kommen nicht zurück.</p>
+          <form method="post" action="/admin/sperren" class="actions">
+            <input type="hidden" name="_action" value="unblock" />
+            <input type="hidden" name="domain" value={remove} />
+            <button class="btn" type="submit">Sperre aufheben</button>
+            <a class="btn ghost" href="/admin/sperren">Abbrechen</a>
+          </form>
+        </div>
+      ) : (
+        <>
+          {blocks.data.items.length === 0 ? (
+            <div class="panel"><p>Keine Domain ist gesperrt.</p></div>
+          ) : (
+            <>
+              <AdminTable label="Gesperrte Domains">
+                <thead>
+                  <tr>
+                    <th scope="col">Domain</th>
+                    <th scope="col">Grund</th>
+                    <th scope="col">Öffentlicher Hinweis</th>
+                    <th scope="col">Gesperrt am</th>
+                    <th scope="col">Von</th>
+                    <th scope="col">Aktion</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {blocks.data.items.map((b) => (
+                    <tr>
+                      <th scope="row">{b.domain}</th>
+                      <td data-label="Grund">{b.reason ?? '–'}</td>
+                      <td data-label="Öffentlicher Hinweis">{b.public_note ?? '–'}</td>
+                      <td data-label="Gesperrt am"><time datetime={b.created_at}>{instantDay(b.created_at, site.zone)}</time></td>
+                      <td data-label="Von">{author(b.created_by)}</td>
+                      <td data-label="Aktion">
+                        <a href={`/admin/sperren?entfernen=${encodeURIComponent(b.domain)}`} aria-label={`Sperre für ${b.domain} aufheben`}>Aufheben</a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </AdminTable>
+              <Pagination page={blocks.data.page} perPage={blocks.data.per_page} total={blocks.data.total} query={{}} />
+            </>
+          )}
+
+          <section class="panel add" aria-labelledby="add-block">
+            <h2 id="add-block">Domain sperren</h2>
+            <form method="post" action="/admin/sperren" class="stack" novalidate>
+              <input type="hidden" name="_action" value="review" />
+              <Field name="domain" label="Domain" value={input.domain} error={fields.domain}
+                hint="Nur der Name, z. B. spam.example (Pflichtfeld)" required autocomplete="off" spellcheck="false" />
+              <Field name="reason" label="Grund" as="textarea" value={input.reason} error={fields.reason}
+                hint="Nur für Admins sichtbar (Pflichtfeld)" required maxlength="1000" />
+              <Field name="public_note" label="Öffentlicher Hinweis" value={input.public_note} error={fields.public_note} hint="Optional" />
+              <button class="btn" type="submit">Sperre prüfen</button>
+            </form>
+          </section>
+        </>
+      )}
+    </div>
+  </Base>
+)}
+<style>
+  h2 { font-size: 1.5rem; margin-block-end: 0.75rem; }
+  .add, .confirm { max-inline-size: 36rem; }
+  .confirm { display: grid; gap: 1rem; }
+  .confirm h2 { overflow-wrap: anywhere; }
+  .actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+  .btn.danger { background: var(--stamp); color: var(--on-rust); }
+  .add .btn { justify-self: start; }
+  dl { margin: 0; }
+  dt { font: 500 0.75rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  dd { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
+</style>

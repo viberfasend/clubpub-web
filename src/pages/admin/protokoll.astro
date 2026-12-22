@@ -1,0 +1,100 @@
+---
+// Spec: §5.13 Audit log, read-only, newest first. Admin session required.
+import Base from '../../layouts/Base.astro';
+import AdminNav from '../../components/AdminNav.astro';
+import AdminTable from '../../components/AdminTable.astro';
+import ErrorView from '../../components/ErrorView.astro';
+import Pagination from '../../components/Pagination.astro';
+import { api, load, siteData } from '../../lib/load';
+import { resolveSession } from '../../lib/auth';
+import { instantTime } from '../../lib/format';
+
+const session = await resolveSession(Astro);
+if (!session.me) {
+  const next = encodeURIComponent(Astro.url.pathname + Astro.url.search);
+  return Astro.redirect(`/anmelden?next=${next}`, 303);
+}
+
+const isAdmin = session.me.is_admin;
+const page = Math.max(1, Math.floor(Number(Astro.url.searchParams.get('page')) || 1));
+
+// No backend calls for non-admins: the 403 page needs no data.
+const client = api(Astro);
+const [site, log] = isAdmin
+  ? await Promise.all([
+      siteData(client),
+      load(client.GET('/api/v1/admin/audit-log', { params: { query: { page, per_page: 50 } } })),
+    ])
+  : [null, null];
+
+const error = site?.error ?? log?.error;
+
+// Action names the backend writes (backend §5.11.5); others are shown as sent.
+const actions: Record<string, string> = {
+  approve: 'Verein freigeschaltet',
+  reject: 'Registrierung abgelehnt',
+  suspend: 'Verein gesperrt',
+  unsuspend: 'Vereinssperre aufgehoben',
+  delete: 'Verein gelöscht',
+  block: 'Domain gesperrt',
+  unblock: 'Sperre aufgehoben',
+  'admin create': 'Admin-Konto angelegt',
+  'admin reset-password': 'Admin-Passwort zurückgesetzt',
+  'admin login': 'Admin angemeldet',
+  'failed admin login': 'Fehlgeschlagene Admin-Anmeldung',
+  'club create': 'Verein angelegt',
+  'club set-password': 'Vereinspasswort gesetzt',
+  'register change': 'Registerangaben geändert',
+  'feed source create': 'Feed angelegt',
+  'feed source change': 'Feed geändert',
+  'feed source delete': 'Feed entfernt',
+  'feed source activate': 'Feed aktiviert',
+};
+const channels: Record<string, string> = { api: 'Weboberfläche', cli: 'Kommandozeile' };
+---
+{!isAdmin ? (
+  <ErrorView error={{ status: 403, error: 'forbidden' }} />
+) : error || !site?.instance || !log?.data ? (
+  <ErrorView error={error ?? { status: 500, error: 'internal' }} site={site?.instance?.name} />
+) : (
+  <Base title="Protokoll" site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap">
+      <p class="kicker">Admin</p>
+      <h1>Protokoll</h1>
+      <p class="lead">Wer was getan hat, das Neueste zuerst.</p>
+    </div></div>
+    <AdminNav />
+
+    <div class="wrap section">
+      {log.data.items.length === 0 ? (
+        <div class="panel"><p>Noch keine Einträge.</p></div>
+      ) : (
+        <>
+          <AdminTable label="Protokolleinträge">
+            <thead>
+              <tr>
+                <th scope="col">Zeitpunkt</th>
+                <th scope="col">Konto</th>
+                <th scope="col">Aktion</th>
+                <th scope="col">Betrifft</th>
+                <th scope="col">Über</th>
+              </tr>
+            </thead>
+            <tbody>
+              {log.data.items.map((e) => (
+                <tr>
+                  <th scope="row"><time datetime={e.at}>{instantTime(e.at, site.zone)}</time></th>
+                  <td data-label="Konto">{e.account_email ?? '–'}</td>
+                  <td data-label="Aktion">{actions[e.action] ?? e.action}</td>
+                  <td data-label="Betrifft">{e.target ?? '–'}</td>
+                  <td data-label="Über">{channels[e.detail] ?? e.detail}</td>
+                </tr>
+              ))}
+            </tbody>
+          </AdminTable>
+          <Pagination page={log.data.page} perPage={log.data.per_page} total={log.data.total} query={{}} />
+        </>
+      )}
+    </div>
+  </Base>
+)}
