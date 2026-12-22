@@ -36,6 +36,17 @@
   --map-club: light-dark(#a33c16, #ff7d4a);
   --map-event: light-dark(#1b4a77, #93c4f0);
   --map-point-stroke: light-dark(#fbf7ef, #1c1815);
+  /* Basemap colors (self-hosted PMTiles, spec §5.15) */
+  --map-water: light-dark(#b9d2e8, #1d3a52);
+  --map-water-line: var(--river);
+  --map-green: light-dark(#d8e2c4, #26301f);
+  --map-road-major: light-dark(#f6c667, #7d6242);
+  --map-road-major-casing: light-dark(#e09f3e, #57452c);
+  --map-road-medium: light-dark(#fbf7ef, #4a4238);
+  --map-road-medium-casing: light-dark(#d8cec0, #322c25);
+  --map-road-minor: light-dark(#f4eee1, #3a332b);
+  --map-place-text: var(--ink);
+  --map-place-halo: var(--card);
 
   --display: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
   --body: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;

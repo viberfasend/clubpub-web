@@ -107,14 +107,14 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 ## S2 Map island
 
 - [x] `MapIsland` component: container, no-JS fallback note, data attributes – §5.15
-- [x] `src/lib/map/maplibre.ts`: MapLibre init, minimal same-origin style (no external tiles/glyphs/sprites – UI-AC10), GeoJSON fetch from `/map.geojson`, clusters, popups linking to UI pages, keyboard enabled – §5.15
+- [x] `src/lib/map/maplibre.ts`: MapLibre init, self-hosted PMTiles basemap style (no external requests – UI-AC10), GeoJSON fetch from `/map.geojson`, clusters, popups linking to UI pages, keyboard enabled – §5.15
 - [x] Map on start page `/` above the event list – §5.1, §5.15
 - [x] Map on event list `/termine`, respects the active filter query – §5.2, §5.15
 - [x] `MapPicker` component + `initMapPicker`: click/drag marker sets `location.lat`/`location.lon` inputs, two-way sync – §5.15 (UI-AC22)
 - [x] Map picker on `/verwaltung/profil` inside the coordinates `<details>` – §5.11, §5.15
 - [x] Map design tokens `--map-*` in `global.css` – §7.9
 - [x] UI-AC14 e2e tests (JS + no-JS): `e2e/map.spec.ts` – §8
-- [ ] Self-hosted PMTiles basemap with glyphs and sprites (UQ-02): decide source, produce Saarland extract, add as static assets – §5.15, S7
+- [x] Self-hosted PMTiles basemap (UQ-02 closed, ADR 0002): Saarland extract (Geofabrik → `scripts/osm2geojson.py` → tippecanoe → PMTiles, `scripts/build-basemap.sh`), `public/map/saarland.pmtiles` (~16 MB, zoom 0–14), Noto Sans glyph PBFs (OFL), light/dark `--map-*` tokens, OSM attribution, style in `src/lib/map/style.ts` with unit tests – §5.15, S7
 - [ ] Image size: maplibre-gl + pmtiles are client-only; trim from the runtime image – §10
 
 ## S8 Feed import
