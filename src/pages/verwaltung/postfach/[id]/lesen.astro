@@ -1,0 +1,46 @@
+---
+// Spec: §5.11 Mark inbox item read/unread. POST only.
+import { backendFor, toApiError } from '../../../../lib/api';
+import { resolveSession } from '../../../../lib/auth';
+
+const session = await resolveSession(Astro);
+if (!session.me) {
+  return Astro.redirect('/anmelden', 303);
+}
+
+if (Astro.request.method !== 'POST') {
+  return Astro.redirect('/verwaltung/postfach', 303);
+}
+
+const id = Number(Astro.params.id);
+if (!Number.isInteger(id) || id <= 0) {
+  return Astro.redirect('/verwaltung/postfach', 303);
+}
+
+const form = await Astro.request.formData();
+const read = form.get('read') === 'true';
+const unread = form.get('unread') === 'true';
+const pageRaw = form.get('page');
+const page = typeof pageRaw === 'string' ? pageRaw : '1';
+
+const backend = backendFor(Astro);
+
+try {
+  const { response } = await backend.api.PATCH('/api/v1/me/inbox/{id}', {
+    params: { path: { id } },
+    body: { read },
+  });
+  if (!response.ok) {
+    const err = toApiError(response, null);
+    Astro.response.status = err.status;
+  }
+} catch {
+  Astro.response.status = 503;
+}
+
+const next = `/verwaltung/postfach?${new URLSearchParams({
+  ...(unread ? { unread: 'true' } : {}),
+  page,
+})}`;
+return Astro.redirect(next, 303);
+---
