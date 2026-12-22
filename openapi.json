@@ -2076,6 +2076,78 @@
         }
       }
     },
+    "/api/v1/me/feed-sources/{id}/poll": {
+      "post": {
+        "tags": [
+          "feeds"
+        ],
+        "summary": "`POST /api/v1/me/feed-sources/{id}/poll` – pulls the pending poll job of\nan `active` source forward to now, or creates one when none exists; a\nclaimed job is not disturbed (§5.15.6). Answers `202` with the source.\nAny other source state → `409 invalid_state`; at most one manual poll per\nsource and minute (in memory), else `429` with `Retry-After`.",
+        "description": "Spec: §5.15.6, §5.15.4",
+        "operationId": "poll_feed_source",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedSourceJson"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "club_suspended",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "409": {
+            "description": "invalid_state",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/feed-sources/{id}/preview": {
       "post": {
         "tags": [
