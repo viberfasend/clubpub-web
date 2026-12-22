@@ -62,6 +62,8 @@ login = "/anmelden"
 forgot_password = "/passwort-vergessen"
 admin_club = "/admin/vereine/{id}"
 admin_reports = "/admin/meldungen"
+feed_source = "/verwaltung/feeds/{id}"
+feed_review = "/verwaltung/feeds/eintraege"
 
 [instance]
 region = "Saarland"   # turns on the Saarland theme and map (spec §7.8)

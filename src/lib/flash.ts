@@ -10,6 +10,7 @@ export const FLASH_MESSAGES = {
   feed_saved: 'Einstellungen gespeichert. Prüfe die Vorschau und aktiviere den Feed wieder.',
   feed_deleted: 'Feed entfernt. Bereits Veröffentlichtes bleibt bestehen.',
   feed_activated: 'Feed aktiviert.',
+  feed_polled: 'Abruf angestoßen. Neue Einträge erscheinen in Kürze – lade die Seite dann neu.',
   feed_previewed: 'Vorschau abgerufen. Veröffentlicht wurde noch nichts.',
   item_saved: 'Entwurf gespeichert.',
   item_approved: 'Entwurf freigegeben, aber noch nicht veröffentlicht.',

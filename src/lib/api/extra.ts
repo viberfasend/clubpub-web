@@ -142,6 +142,11 @@ export interface ExtraPaths {
   '/api/v1/me/feed-sources/{id}/activate': FeedPathItem & {
     post: FeedOp<Json<FeedSource>, { existing: string }, Id>;
   };
+  '/api/v1/me/feed-sources/{id}/poll': FeedPathItem & {
+    post: Omit<FeedOp<never, never, Id>, 'responses'> & {
+      responses: { 202: Json<FeedSource> } & AdminErrors & { 429: Json<ErrorBody> };
+    };
+  };
   '/api/v1/me/feed-items': FeedPathItem & {
     get: FeedOp<Json<Page<FeedItem>>, never, never, FeedItemsQuery>;
   };

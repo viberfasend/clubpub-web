@@ -1,4 +1,4 @@
-// Acceptance tests for the feed import (spec §5.16, UI-AC32–UI-AC36).
+// Acceptance tests for the feed import (spec §5.16, UI-AC32–UI-AC37).
 // Needs a backend on 127.0.0.1:8088 with `debug = true` (allows a feed on
 // 127.0.0.1), `[feeds] enabled = true` and an active club without feed
 // sources: `clubpub club create feedclub --email feedclub@example.org …`.
@@ -17,6 +17,8 @@ test.describe.configure({ mode: 'serial' });
 
 let server: Server;
 let base: string;
+/** Whether `/live` lists its second item. */
+let live = false;
 // Item identities are unique per club, also after a source was deleted.
 const run = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
@@ -26,13 +28,17 @@ test.beforeAll(async () => {
     `<item><title>${n} ${run}</title><guid isPermaLink="false">${n}-${run}</guid>` +
     `<link>https://tv.example/${n}</link><category>${category}</category>` +
     `<pubDate>Mon, 14 Dec 2026 10:00:00 +0100</pubDate><description>Text zu ${n}</description>${extra}</item>`;
-  const xml = `<?xml version="1.0"?><rss version="2.0" xmlns:ev="${EV}"><channel><title>TV</title>` +
-    `<link>https://tv.example/</link><description>x</description>` +
+  const rss = (items: string) => `<?xml version="1.0"?><rss version="2.0" xmlns:ev="${EV}"><channel><title>TV</title>` +
+    `<link>https://tv.example/</link><description>x</description>${items}</channel></rss>`;
+  const xml = rss(
     item('Sommerfest', 'Termine', `<ev:startdate>${start}T14:00</ev:startdate><ev:location>Turnhalle</ev:location>`) +
-    item('Trikots', 'News') + item('Unklar', 'Sonstiges') + item('Werbung', 'News') + '</channel></rss>';
+    item('Trikots', 'News') + item('Unklar', 'Sonstiges') + item('Werbung', 'News'));
   server = createServer((req, res) => {
     if (req.url === '/feed') res.writeHead(200, { 'content-type': 'application/rss+xml' }).end(xml);
-    else if (req.url === '/html') res.writeHead(200, { 'content-type': 'text/html' }).end('<p>kein Feed</p>');
+    else if (req.url === '/live') {
+      res.writeHead(200, { 'content-type': 'application/rss+xml' })
+        .end(rss(item('Altbestand', 'News') + (live ? item('Nachzug', 'News') : '')));
+    } else if (req.url === '/html') res.writeHead(200, { 'content-type': 'text/html' }).end('<p>kein Feed</p>');
     else res.writeHead(404).end();
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
@@ -212,6 +218,33 @@ test.describe('feed import enabled', () => {
     });
     expect(res.status()).toBe(422);
     expect(await res.text()).toContain('Der Eintrag hat sich inzwischen geändert');
+    await page.goto(source);
+    await removeSource(page);
+  });
+
+  test('UI-AC37 an active source is fetched on request, at most once a minute @nojs', async ({ page }) => {
+    test.setTimeout(60_000);
+    await addSource(page, `${base}/live`);
+    const source = page.url();
+    const fetchNow = page.getByRole('button', { name: 'Jetzt abrufen' });
+    await expect(fetchNow).toHaveCount(0);
+    await page.getByLabel(/Überspringen/).check();
+    await page.getByRole('button', { name: 'Feed aktivieren' }).click();
+    await expect(page.getByRole('status')).toHaveText('Feed aktiviert.');
+
+    live = true;
+    await fetchNow.click();
+    await expect(page).toHaveURL(source);
+    await expect(page.getByRole('status')).toContainText('Abruf angestoßen');
+    await fetchNow.click();
+    await expect(page.getByRole('alert')).toContainText('Nächster Versuch in');
+
+    // The backend fetches in the background.
+    await expect(async () => {
+      await page.goto(`/verwaltung/feeds/eintraege?source_id=${source.split('/').pop()}`);
+      await expect(page.getByRole('link', { name: `Prüfen: Nachzug ${run}` })).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 40_000 });
+
     await page.goto(source);
     await removeSource(page);
   });
