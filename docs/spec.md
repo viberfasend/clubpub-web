@@ -38,6 +38,7 @@ backend spec wins and this document is fixed.
 | 2026-12-22 | S8: "Fetch now" on an active feed source (§5.16), as the backend now has the poll worker and `POST …/poll`; UQ-10 reduced to the pause route; the feed pages are mapped to the backend `[web]` keys `feed_source` and `feed_review` (§4). UI-AC37. |
 | 2026-12-22 | Admin sessions (§5.8, §5.11, §5.13): login leads admins to `/admin`, the header offers the admin area and logout, the club area sends admins to `/admin`; `next` is honoured after the login POST and checked more strictly. UI-AC38. |
 | 2026-12-22 | §5.9 Password forgotten / reset written down as built (`POST /api/v1/auth/password/forgot` and `…/reset`), replacing the pilot notice and the TODO; §1 and §4 updated. Pages with a `?token=` link are `no-store` (§7.7). UI-AC41. |
+| 2026-12-22 | Change of the login email in the club area (`/verwaltung/email`, §5.11, backend §5.10.5). The `verify_email` page is shared with registration: neutral wording, and `REGISTRATION_ENABLED=false` no longer blocks it (§5.10). UI-AC40. |
 
 ### 0.3 Open questions
 
@@ -168,7 +169,7 @@ start on invalid values):
 | `SOURCE_URL` | – (required in production) | source code link in the footer (AGPL, backend ADR 0003) |
 | `BACKEND_TIMEOUT_MS` | `5000` | timeout per backend call |
 | `DEMO_MODE` | `false` | `true` marks the instance as a demo with fictional data (§7.10) |
-| `REGISTRATION_ENABLED` | `true` | `false` disables all `/registrieren` routes (404 in middleware, no backend call). UI-level kill switch, independent of the backend's `[instance] registration_open` (§5.10) |
+| `REGISTRATION_ENABLED` | `true` | `false` disables all `/registrieren` routes (404 in middleware, no backend call). UI-level kill switch (except `/registrieren/bestaetigen`, §5.10), independent of the backend's `[instance] registration_open` (§5.10) |
 | `HOST`, `PORT` | `127.0.0.1`, `4321` | listen address (Astro Node adapter) |
 
 Local development (details in `README.md`):
@@ -204,12 +205,13 @@ only place where UI paths are written down in code (`src/lib/routes.ts`).
 | `/passwort-zuruecksetzen?token=` | `reset_password` | Reset password §5.9 | S5 ✅ |
 | `/registrieren` | – | Registration §5.10 | S5 ✅ |
 | `/registrieren/danke` | – | Registration success §5.10 | S5 ✅ |
-| `/registrieren/bestaetigen?token=` | `verify_email` | Email verification §5.10 | S5 ✅ |
+| `/registrieren/bestaetigen?token=` | `verify_email` | Email verification (registration and email change) §5.10 | S5 ✅ |
 | `/verwaltung` | – | Club area overview §5.11 | S4 ✅ |
 | `/verwaltung/profil` | – | Club profile §5.11 | S4 ✅ |
 | `/verwaltung/termine`, `/neu`, `/{uuid}` | – | Club events §5.11 | S4 ✅ |
 | `/verwaltung/mitteilungen`, `/neu`, `/{uuid}/loeschen` | – | Club announcements §5.11 | S4 ✅ |
 | `/verwaltung/passwort` | – | Password change §5.11 | S4 ✅ |
+| `/verwaltung/email` | – | Email change §5.11 | S4 ✅ |
 | `/verwaltung/feeds`, `/neu`, `/{id}`, `/{id}/bearbeiten` | `feed_source` (`/{id}`) | Feed sources §5.16 | S8 ✅ |
 | `/verwaltung/feeds/eintraege`, `/{id}` | `feed_review` (list) | Feed review queue §5.16 | S8 ✅ |
 | `/admin`, `/admin/vereine`, `/admin/vereine/{id}` | `admin_club` | Admin §5.13 | S6 |
@@ -364,12 +366,20 @@ JS, states. `TODO` marks parts to detail in the page's slice.
   the token in a hidden field. Without a token: error notice.
 - `/registrieren/bestaetigen` (POST): calls
   `POST /api/v1/auth/verify-email` with the token. Success (`204`):
-  confirmation page. Failure: error message with a link back to
-  `/registrieren`.
+  confirmation page. Failure: error message with links to the login page and
+  to `/verwaltung/email`.
+
+The backend sends this link (`[web] verify_email`) both for a registration
+and for an email change (§5.11), and neither the link nor the API answer says
+which it was. The wording therefore covers both: it asks to confirm the email
+address, and the success page says what follows in each case. `409
+invalid_state` means another account took the new address in the meantime;
+the page says that the old address stays.
 
 **UI-level kill switch:** `REGISTRATION_ENABLED=false` returns 404 for all
 `/registrieren` routes in the middleware (§2.2) before any page code or
-backend call runs. This is independent of the backend's
+backend call runs, **except** `/registrieren/bestaetigen`, which email
+changes need. It creates no registration. This is independent of the backend's
 `[instance] registration_open` — the backend flag controls whether the API
 accepts registrations, the UI flag controls whether the pages exist at all.
 Operators can use the UI flag to hide the registration section entirely
@@ -410,6 +420,14 @@ they get `303` to `/admin` from every `/verwaltung…` page except
 - `/verwaltung/passwort` (GET+POST): current + new + repeat password. POST
   calls `PUT /api/v1/me/password`; client-side checks that new == repeat.
   Success message notes that other sessions are revoked.
+
+- `/verwaltung/email` (GET+POST): shows the current address; new address and
+  password. POST calls `PUT /api/v1/me/email` with `{email, password}`. The
+  current address again is refused at the field without a call. `202` is the
+  same for a free and a taken address, so the page only says that a link was
+  sent to the new address and that the old one stays valid until the link is
+  confirmed (§5.10). `invalid_credentials` appears at the password field,
+  `422` at the fields.
 
 ### 5.12 Error pages
 
@@ -741,6 +759,7 @@ Each criterion has a Playwright test (e2e, seeded backend) or a Vitest test
 | UI-AC36 | Activation requires an explicit choice for existing items, and an active source shows no activation form | e2e no-JS | S8 ✅ |
 | UI-AC37 | An active source can be fetched at once without JS and new items reach the review queue; a second fetch within a minute shows the waiting time; a source that is not active has no such button | e2e no-JS | S8 ✅ |
 | UI-AC41 | Password reset works without JS: request, link from the mail, new password, login with it; the old password and session end; mismatch and policy violations are field errors; a used or unknown token offers a new link; an unknown address gets the same confirmation; token pages are `no-store` | e2e no-JS | S5 ✅ |
+| UI-AC40 | A club changes its login email without JS: a wrong password and an invalid address show field errors; the link sent to the new address is confirmed with German wording that fits an email change, also with `REGISTRATION_ENABLED=false` (other `/registrieren` routes stay 404); afterwards login works with the new address only | e2e no-JS + unit | S4 ✅ |
 | UI-AC27 | Admin can approve, reject, suspend and unsuspend clubs and resolve reports | e2e | S6 |
 | UI-AC38 | An admin lands on `/admin` after login and when visiting `/anmelden` while signed in; the header offers the admin link and logout; club pages send the admin to `/admin`, the password page stays usable; `next` is followed only within this site | e2e no-JS + unit | S6 ✅ |
 

@@ -128,6 +128,11 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 - [ ] Pause button: needs a backend route (UQ-10) – §5.16
 - [ ] AI assistance opt-in: only after the backend's Q-12 review (backend §5.15.8)
 
+## Email change
+
+- [x] `/verwaltung/email` and overview link – §5.11 (UI-AC40)
+- [x] `verify_email` page: wording for both uses, reachable with `REGISTRATION_ENABLED=false` – §5.10 (UI-AC40)
+
 ## Later slices
 
 Detailed when the slice starts (S7).
