@@ -1,0 +1,112 @@
+---
+// Spec: §5.11 Email change, backend §5.10.5. GET: form. POST: request the
+// change; the backend mails a confirmation link to the new address (§5.10).
+import Base from '../../layouts/Base.astro';
+import ErrorView from '../../components/ErrorView.astro';
+import { api, siteData } from '../../lib/load';
+import { backendFor, toApiError, unavailableError, type ApiError } from '../../lib/api';
+import { resolveSession } from '../../lib/auth';
+import { fieldMessages, errorMessage } from '../../lib/i18n/errors';
+
+const session = await resolveSession(Astro);
+const login = `/anmelden?next=${encodeURIComponent(Astro.url.pathname)}`;
+if (!session.me) return Astro.redirect(login, 303);
+const currentEmail = session.me.email;
+
+const client = api(Astro);
+const site = await siteData(client);
+const loadError = site.error;
+
+let error: ApiError | undefined;
+let email = '';
+let sentTo: string | undefined;
+let unchanged = false;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  email = String(form.get('email') ?? '').trim();
+  const password = String(form.get('password') ?? '');
+
+  if (email.toLowerCase() === currentEmail) {
+    unchanged = true;
+    error = { status: 422, error: 'validation_failed', message: '', fields: {} };
+    Astro.response.status = 422;
+  } else {
+    const backend = backendFor(Astro);
+    try {
+      const { error: apiErr, response } = await backend.api.PUT('/api/v1/me/email', {
+        body: { email, password },
+      });
+      if (response.ok) {
+        sentTo = email;
+        email = '';
+      } else {
+        error = toApiError(response, apiErr);
+        if (error.error === 'unauthenticated') return Astro.redirect(login, 303);
+        Astro.response.status = error.status;
+      }
+    } catch (e) {
+      error = unavailableError(e);
+      Astro.response.status = 503;
+    }
+  }
+}
+
+const wrongPassword = error?.error === 'invalid_credentials';
+const fields: Record<string, string> = error ? fieldMessages(error) : {};
+if (unchanged) fields.email = 'Das ist schon deine Adresse.';
+if (wrongPassword) fields.password = 'Das Passwort ist falsch.';
+const summary = wrongPassword ? 'Bitte prüfe die markierten Angaben.' : error && errorMessage(error);
+---
+{loadError || !site.instance ? <ErrorView error={loadError ?? { status: 500, error: 'internal' }} /> : (
+<Base title="E-Mail-Adresse ändern" site={site.instance.name} theme={site.theme}>
+  <div class="hero small"><div class="wrap">
+    <p class="kicker"><a href="/verwaltung">Vereinsbereich</a></p>
+    <h1>E-Mail-Adresse ändern</h1>
+  </div></div>
+  <div class="wrap section">
+    <form method="post" action="/verwaltung/email" class="email-form" novalidate>
+      {sentTo && (
+        <p class="success" role="status">
+          Wir haben einen Link an {sentTo} geschickt. Die neue Adresse gilt erst,
+          wenn du ihn bestätigst. Bis dahin meldest du dich mit der bisherigen an.
+        </p>
+      )}
+      {error && (
+        <div class="error-summary" role="alert">
+          <p class="error">{summary}</p>
+        </div>
+      )}
+
+      <p class="current">Aktuelle Adresse: <strong>{currentEmail}</strong></p>
+
+      <label class="field">Neue E-Mail-Adresse
+        <input type="email" name="email" value={email} required maxlength="254" autocomplete="email"
+          aria-invalid={fields.email ? 'true' : undefined}
+          aria-describedby={fields.email ? 'email-error' : undefined} />
+        {fields.email && <span class="field-error" id="email-error">{fields.email}</span>}
+      </label>
+
+      <label class="field">Passwort
+        <input type="password" name="password" required autocomplete="current-password"
+          aria-invalid={fields.password ? 'true' : undefined}
+          aria-describedby={fields.password ? 'password-error' : undefined} />
+        {fields.password && <span class="field-error" id="password-error">{fields.password}</span>}
+      </label>
+
+      <div class="form-actions">
+        <button class="btn" type="submit">Bestätigungslink senden</button>
+        <a class="btn ghost" href="/verwaltung">Zurück</a>
+      </div>
+    </form>
+  </div>
+</Base>
+)}
+<style>
+  .email-form { display: grid; gap: 1.5rem; max-inline-size: 34rem; }
+  .field-error { font: 600 0.875rem var(--body); text-transform: none; letter-spacing: 0; color: var(--stamp); }
+  .error-summary { display: grid; gap: 0.5rem; }
+  .success { margin: 0; padding: 0.75rem 1rem; color: var(--land); background: var(--card); border: 2px solid var(--land); font-weight: 600; overflow-wrap: anywhere; }
+  .current { margin: 0; overflow-wrap: anywhere; }
+  .form-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+</style>
