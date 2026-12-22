@@ -3,11 +3,7 @@ import { defineMiddleware } from 'astro:middleware';
 import { resolveSession } from './lib/auth';
 import { config } from './lib/env';
 import { originAllowed } from './lib/origin';
-
-// UI-level kill switch for the registration section (spec §3, §5.10).
-// When REGISTRATION_ENABLED=false, all /registrieren routes return 404
-// before any page code or backend call runs.
-const REGISTRATION_PREFIX = '/registrieren';
+import { registrationBlocked } from './lib/registration';
 
 export const onRequest = defineMiddleware(async (ctx, next) => {
   const cfg = config();
@@ -20,8 +16,9 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     });
   }
 
-  // Registration kill switch: 404 for all /registrieren paths when disabled.
-  if (!cfg.registrationEnabled && ctx.url.pathname.startsWith(REGISTRATION_PREFIX)) {
+  // Registration kill switch: 404 before any page code or backend call, except
+  // for the email confirmation page (spec §5.10).
+  if (registrationBlocked(ctx.url.pathname, cfg.registrationEnabled)) {
     return new Response('Not Found', {
       status: 404,
       headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
