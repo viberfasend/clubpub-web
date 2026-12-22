@@ -20,7 +20,8 @@ async function allPages(request: APIRequestContext) {
 test('UI-AC04 start page lists events and clubs @nojs', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('.event-card').first()).toBeVisible();
-  await expect(page.locator('.club-card')).toHaveCount(6);
+  // The seed has six clubs; other tests and fixtures may add more.
+  expect(await page.locator('.club-card').count()).toBeGreaterThanOrEqual(6);
 });
 
 test('UI-AC05 filter narrows the list @nojs', async ({ page }) => {
@@ -62,10 +63,11 @@ test('UI-AC08 unknown objects give a German 404', async ({ page }) => {
 });
 test.fixme('UI-AC08 deleted 410 and suspended 403 (needs fixtures)', () => {});
 
-test('UI-AC09 legal pages show operator data, footer links them', async ({ page }) => {
+test('UI-AC09 legal pages show operator data, footer links them', async ({ page, request }) => {
+  const { legal } = await (await request.get('http://127.0.0.1:8088/api/v1/instance')).json();
   for (const p of ['/impressum', '/datenschutz']) {
     await page.goto(p);
-    await expect(page.getByRole('main')).toContainText('ClubPub Demo');
+    await expect(page.getByRole('main')).toContainText(legal.operator_name);
     const footer = page.getByRole('contentinfo');
     for (const n of ['Impressum', 'Datenschutz', 'Quellcode'])
       await expect(footer.getByRole('link', { name: n })).toBeVisible();

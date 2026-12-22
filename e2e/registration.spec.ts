@@ -11,18 +11,17 @@ test('UI-AC26 registration and email verification work without JS @nojs', async 
   await page.getByLabel('Name des Vereins').fill('E2E Testverein');
   await page.getByLabel('Kurzbezeichnung (Slug)').fill(slug);
   await page.getByLabel('Kategorie').selectOption({ index: 1 });
+  await page.getByLabel('Registernummer').fill('VR 4711');
+  await page.getByLabel('Registergericht').fill('Amtsgericht Saarbrücken');
+  await page.getByLabel('Straße und Hausnummer').fill('Hauptstraße 1');
+  await page.getByLabel('PLZ').fill('66111');
+  await page.getByLabel(/^Ort/).fill('Saarbrücken');
   await page.getByLabel('E-Mail-Adresse').fill(email);
-  await page.getByLabel('Passwort', { exact: true }).fill('secure-password-123');
+  await page.getByLabel(/^Passwort/).fill('Probe-Vereinsheim-Ahorn-7391');
 
-  // Accept declaration (and terms if present)
-  const declarationCheckbox = page.getByLabel(/Erklärung/);
-  if (await declarationCheckbox.isVisible()) {
-    await declarationCheckbox.check();
-  }
-  const termsCheckbox = page.getByLabel(/Nutzungsregeln/);
-  if (await termsCheckbox.isVisible()) {
-    await termsCheckbox.check();
-  }
+  // Accept the self-declaration and the terms.
+  await page.getByLabel(/Selbstverpflichtung gelesen/).check();
+  await page.getByLabel(/Nutzungsregeln gelesen/).check();
 
   await page.getByRole('button', { name: /registrieren|Registrierung absenden/i }).click();
 
