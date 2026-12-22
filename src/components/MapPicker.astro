@@ -50,26 +50,26 @@ const center: [number, number] = hasPosition
     box-shadow: var(--hard);
     overflow: hidden;
   }
+  /* The canvas stays rendered so MapLibre always measures a real container.
+     The fallback overlays it until the map is ready. */
   .map-canvas {
     position: absolute;
     inset: 0;
-    display: none;
-  }
-  .map-picker.map-ready .map-canvas {
-    display: block;
-  }
-  .map-picker.map-ready .map-fallback {
-    display: none;
   }
   .map-fallback {
+    position: absolute;
+    inset: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    block-size: 100%;
     margin: 0;
     padding: 1rem;
     color: var(--muted);
     font: 400 0.9375rem var(--body);
     text-align: center;
+    background: var(--card);
+  }
+  .map-picker.map-ready .map-fallback {
+    display: none;
   }
 </style>
