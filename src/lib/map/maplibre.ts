@@ -59,6 +59,24 @@ function popupHtml(props: MapFeatureProperties): string {
     `<a class="map-popup-link" href="${safeUrl}">${name}</a>${date}</div>`;
 }
 
+/** Resolve when the element has a non-zero layout size (i.e. is visible).
+ *  Maps created in a 0×0 container (e.g. inside a closed <details>) render
+ *  blank; we defer creation until the container is actually displayed. */
+function whenSized(el: HTMLElement): Promise<void> {
+  if (el.clientWidth > 0 && el.clientHeight > 0) return Promise.resolve();
+  return new Promise((resolve) => {
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting && entry.target.clientWidth > 0 && entry.target.clientHeight > 0) {
+          observer.disconnect();
+          resolve();
+        }
+      }
+    });
+    observer.observe(el);
+  });
+}
+
 async function initMap(el: HTMLElement): Promise<void> {
   const dataUrl = el.dataset.dataUrl;
   if (!dataUrl) return;
@@ -67,6 +85,8 @@ async function initMap(el: HTMLElement): Promise<void> {
   const zoom = Number(el.dataset.zoom ?? '8');
   const canvas = el.querySelector<HTMLElement>('[data-map-canvas]');
   if (!canvas) return;
+
+  await whenSized(canvas);
 
   let map: maplibregl.Map;
   try {
@@ -207,7 +227,7 @@ export function initMapIsland(): void {
 
 /** Map picker: click or drag the marker to set lat/lon inputs (spec §5.15).
  *  Enhancement only; the numeric inputs work without JS (spec §7.1). */
-function initPicker(el: HTMLElement): void {
+async function initPicker(el: HTMLElement): Promise<void> {
   const latName = el.dataset.latName ?? 'location.lat';
   const lonName = el.dataset.lonName ?? 'location.lon';
   const center = JSON.parse(el.dataset.center ?? '[7.0, 49.3]') as [number, number];
@@ -221,6 +241,8 @@ function initPicker(el: HTMLElement): void {
   if (!latInput || !lonInput) return;
   const latEl = latInput;
   const lonEl = lonInput;
+
+  await whenSized(canvas);
 
   let map: maplibregl.Map;
   try {
