@@ -1,0 +1,125 @@
+---
+// Spec: §5.11 Inbox (postfach) – messages from the Fediverse.
+// Requires session; 303 to /anmelden if not. GET with ?unread=true filter.
+import Base from '../../layouts/Base.astro';
+import ErrorView from '../../components/ErrorView.astro';
+import Pagination from '../../components/Pagination.astro';
+import { api, load, siteData } from '../../lib/load';
+import { resolveSession } from '../../lib/auth';
+import { instantTime } from '../../lib/format';
+
+const session = await resolveSession(Astro);
+if (!session.me) {
+  const next = encodeURIComponent(Astro.url.pathname + Astro.url.search);
+  return Astro.redirect(`/anmelden?next=${next}`, 303);
+}
+
+const unread = Astro.url.searchParams.get('unread') === 'true';
+const page = Math.max(1, Number(Astro.url.searchParams.get('page')) || 1);
+const perPage = 50;
+
+const client = api(Astro);
+const [site, inbox] = await Promise.all([
+  siteData(client),
+  load(client.GET('/api/v1/me/inbox', {
+    params: { query: { ...(unread ? { unread: 'true' } : {}), page, per_page: perPage } },
+  })),
+]);
+
+const error = site.error ?? inbox.error;
+---
+{error || !site.instance || !inbox.data ? <ErrorView error={error ?? { status: 500, error: 'internal' }} /> : (
+  <Base title="Postfach" site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap">
+      <p class="kicker"><a href="/verwaltung">Vereinsbereich</a></p>
+      <h1>Postfach</h1>
+    </div></div>
+    <div class="wrap section">
+      <div class="section-head">
+        <nav class="filter-tabs" aria-label="Filter">
+          <a href="/verwaltung/postfach" aria-current={!unread ? 'page' : undefined}>Alle</a>
+          <a href="/verwaltung/postfach?unread=true" aria-current={unread ? 'page' : undefined}>Ungelesen</a>
+        </nav>
+        {inbox.data.total > 0 && (
+          <p class="muted">{inbox.data.total} {inbox.data.total === 1 ? 'Nachricht' : 'Nachrichten'}</p>
+        )}
+      </div>
+
+      {inbox.data.items.length === 0 ? (
+        <p class="panel">{unread ? 'Keine ungelesenen Nachrichten.' : 'Dein Postfach ist leer.'}</p>
+      ) : (
+        <ul class="list">
+          {inbox.data.items.map((item) => (
+            <li class:list={["panel", "inbox-row", { unread: !item.read }]}>
+              <div class="inbox-meta">
+                <div class="inbox-author">
+                  <strong>{item.author.name ?? item.author.handle ?? 'Unbekannt'}</strong>
+                  {item.author.handle && <span class="muted">@{item.author.handle}</span>}
+                </div>
+                <time datetime={item.received_at}>{instantTime(item.received_at, site.zone)}</time>
+                {!item.read && <span class="unread-badge">Neu</span>}
+                {item.private && <span class="private-badge">Privat</span>}
+              </div>
+              <div class="inbox-content prose" set:html={item.content_html} />
+              {item.in_reply_to && (
+                <p class="in_reply_to muted">
+                  Antwort auf {item.in_reply_to.type === 'event' ? 'Termin' : 'Mitteilung'}
+                  {item.in_reply_to.name ? ` „${item.in_reply_to.name}“` : ''}
+                </p>
+              )}
+              <div class="inbox-actions">
+                <form method="post" action={`/verwaltung/postfach/${item.id}/lesen`} class="action-form">
+                  <input type="hidden" name="read" value={item.read ? 'false' : 'true'} />
+                  <input type="hidden" name="unread" value={unread ? 'true' : ''} />
+                  <input type="hidden" name="page" value={String(page)} />
+                  <button type="submit" class="btn ghost small">
+                    {item.read ? 'Als ungelesen markieren' : 'Als gelesen markieren'}
+                  </button>
+                </form>
+                {item.object_url && (
+                  <a class="btn ghost small" href={item.object_url} rel="noopener noreferrer" target="_blank">
+                    Im Fediverse öffnen
+                  </a>
+                )}
+                <form method="post" action={`/verwaltung/postfach/${item.id}/loeschen`} class="action-form">
+                  <input type="hidden" name="unread" value={unread ? 'true' : ''} />
+                  <input type="hidden" name="page" value={String(page)} />
+                  <button type="submit" class="btn ghost small danger">Löschen</button>
+                </form>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Pagination
+        page={inbox.data.page}
+        perPage={inbox.data.per_page}
+        total={inbox.data.total}
+        query={unread ? { unread: 'true' } : {}}
+      />
+    </div>
+  </Base>
+)}
+<style>
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-block-end: 1.5rem; }
+  .section-head p { margin: 0; }
+  .filter-tabs { display: flex; gap: 0.25rem; }
+  .filter-tabs a { padding: 0.5rem 0.8rem; color: var(--ink); text-decoration: none; font: 800 1rem var(--display); text-transform: uppercase; letter-spacing: 0.06em; border-block-end: 3px solid transparent; }
+  .filter-tabs a:hover { border-color: var(--rule); }
+  .filter-tabs a[aria-current] { border-color: var(--rust); }
+  .inbox-row { display: grid; gap: 0.75rem; padding: 1rem 1.25rem; }
+  .inbox-row.unread { border-inline-start: 4px solid var(--rust); }
+  .inbox-meta { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; font-size: 0.875rem; }
+  .inbox-author { display: flex; align-items: baseline; gap: 0.5rem; }
+  .inbox-meta time { color: var(--muted); }
+  .unread-badge { font: 700 0.6875rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; padding: 0.15rem 0.5rem; background: var(--rust); color: var(--paper); }
+  .private-badge { font: 500 0.6875rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; padding: 0.15rem 0.5rem; border: 1px solid var(--muted); color: var(--muted); }
+  .inbox-content { font-size: 1rem; }
+  .in_reply_to { font-size: 0.875rem; margin: 0; }
+  .inbox-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .action-form { margin: 0; display: inline; }
+  .btn.small { min-block-size: 2rem; padding: 0.25rem 0.75rem; font-size: 0.875rem; }
+  .btn.danger { color: var(--stamp); border-color: var(--stamp); }
+  .btn.danger:hover { background: var(--stamp); color: var(--paper); }
+</style>
