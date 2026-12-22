@@ -1,5 +1,5 @@
 ---
-// Spec: §5.16 One feed source: health, preview, activation, manual fetch, deletion
+// Spec: §5.16 One feed source: health, preview, activation, manual fetch, pause, deletion
 import ErrorSummary from '../../../../components/ErrorSummary.astro';
 import ErrorView from '../../../../components/ErrorView.astro';
 import FeedShell from '../../../../components/FeedShell.astro';
@@ -42,6 +42,12 @@ if (!page.error && Astro.request.method === 'POST') {
     ({ error } = await attempt(client.POST('/api/v1/me/feed-sources/{id}/poll', { params })));
     if (!error) {
       setFlash(Astro.cookies, 'feed_polled');
+      return Astro.redirect(self, 303);
+    }
+  } else if (action === 'pause') {
+    ({ error } = await attempt(client.POST('/api/v1/me/feed-sources/{id}/pause', { params })));
+    if (!error) {
+      setFlash(Astro.cookies, 'feed_paused');
       return Astro.redirect(self, 303);
     }
   } else if (action === 'delete') {
@@ -102,6 +108,7 @@ const existing = [
           )}
           <form method="post" action={self} class="actions">
             {s.status === 'active' && <button class="btn" type="submit" name="_action" value="poll">Jetzt abrufen</button>}
+            {s.status === 'active' && <button class="btn ghost" type="submit" name="_action" value="pause">Pausieren</button>}
             <a class="btn ghost" href={`${self}/bearbeiten`}>Einstellungen ändern</a>
           </form>
         </section>
@@ -123,6 +130,9 @@ const existing = [
                 ? ' Eindeutige, vollständige neue Einträge werden ohne Rückfrage veröffentlicht.'
                 : ' Neue Einträge warten auf deine Freigabe.'}
             </p>
+            {s.status === 'paused' && (
+              <p class="notice">Was während der Pause im Feed erschienen ist, gilt beim ersten Abruf als neu. Willst du vorher darüber entscheiden, rufe zuerst die Vorschau ab.</p>
+            )}
             <form method="post" action={self} class="wide">
               <fieldset>
                 <legend>Was passiert mit vorhandenen Einträgen?</legend>

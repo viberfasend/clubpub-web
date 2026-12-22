@@ -126,7 +126,7 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 - [x] `/verwaltung/feeds` list, create, detail, edit – §5.16 (UI-AC32–UI-AC34, UI-AC36)
 - [x] `/verwaltung/feeds/eintraege` queue and review page – §5.16 (UI-AC35)
 - [x] "Fetch now" on an active source – §5.16 (UI-AC37)
-- [ ] Pause button: needs a backend route (UQ-10) – §5.16
+- [x] Pause button on an active source – §5.16 (UI-AC42)
 - [ ] AI assistance opt-in: only after the backend's Q-12 review (backend §5.15.8)
 
 ## Email change
