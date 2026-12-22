@@ -41,11 +41,15 @@ const me: Me | null = session.me;
           {nav.map(([href, label]) => (
             <a href={href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>{label}</a>
           ))}
-          {me?.club ? (
+          {me ? (
             <>
-              <a href="/verwaltung" aria-current={Astro.url.pathname.startsWith('/verwaltung') ? 'page' : undefined}>
-                {me.club.name}
-              </a>
+              {me.is_admin ? (
+                <a href="/admin" aria-current={Astro.url.pathname.startsWith('/admin') ? 'page' : undefined}>Admin</a>
+              ) : me.club && (
+                <a href="/verwaltung" aria-current={Astro.url.pathname.startsWith('/verwaltung') ? 'page' : undefined}>
+                  {me.club.name}
+                </a>
+              )}
               <form method="post" action="/abmelden" class="logout-form">
                 <button type="submit" class="logout-btn">Abmelden</button>
               </form>

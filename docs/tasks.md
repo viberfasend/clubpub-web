@@ -98,6 +98,7 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 - [x] `/admin/vereine` club list: status filter tabs (Alle, In Prüfung, Aktiv, Gesperrt, Abgelehnt, Gelöscht), paged – §5.13
 - [x] `/admin/vereine/{id}` club detail: full data, flags, approve/reject with no-JS confirm steps – §5.13
 - [x] UI-AC27 e2e tests (no-JS): admin auth guard, approve, reject – §8 (`e2e/admin.spec.ts`)
+- [x] Admin sessions: landing on `/admin`, header link and logout, no club pages – §5.8, §5.11 (UI-AC38)
 - [ ] Suspend/unsuspend clubs: needs backend API (backend §5.10.3)
 - [ ] `/admin/meldungen` report management: needs backend API (backend §5.10.3)
 

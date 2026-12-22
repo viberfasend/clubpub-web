@@ -5,14 +5,16 @@ import ErrorView from '../components/ErrorView.astro';
 import { api, siteData } from '../lib/load';
 import { backendFor, toApiError, unavailableError, type ApiError } from '../lib/api';
 import { errorMessage } from '../lib/i18n/errors';
-import { loginRedirect, resolveSession } from '../lib/auth';
+import { resolveSession } from '../lib/auth';
+import { loginRedirect } from '../lib/redirect';
 
 const client = api(Astro);
 const site = await siteData(client);
 
-// Already logged in? Go straight to the club area.
+// Already logged in? Go straight to the own area.
+let next = Astro.url.searchParams.get('next');
 const session = await resolveSession(Astro);
-if (session.me) return Astro.redirect(loginRedirect(Astro.url), 303);
+if (session.me) return Astro.redirect(loginRedirect(next, session.me.is_admin), 303);
 
 // Success indicator after a password reset (§5.9).
 const resetSuccess = Astro.url.searchParams.get('reset') === 'success';
@@ -24,6 +26,8 @@ if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   email = String(form.get('email') ?? '').trim();
   const password = String(form.get('password') ?? '');
+  // The form posts to /anmelden without a query: `next` travels in the form.
+  next = String(form.get('next') ?? '');
 
   const backend = backendFor(Astro);
   try {
@@ -34,7 +38,7 @@ if (Astro.request.method === 'POST') {
       // Relay the __Host-session cookie to the browser (§2.1).
       // Astro.redirect() creates a new Response, so cookies must be set
       // directly on the redirect response's headers, not on Astro.response.
-      const headers = new Headers({ location: loginRedirect(Astro.url) });
+      const headers = new Headers({ location: loginRedirect(next, data.is_admin) });
       backend.relayCookies(headers);
       return new Response(null, { status: 303, headers });
     }
@@ -60,7 +64,7 @@ if (Astro.request.method === 'POST') {
           </p>
         )}
         {error && <p class="error" role="alert">{errorMessage(error)}</p>}
-        <input type="hidden" name="next" value={Astro.url.searchParams.get('next') ?? ''} />
+        <input type="hidden" name="next" value={next ?? ''} />
         <label class="field">E-Mail-Adresse
           <input type="email" name="email" value={email} required autocomplete="username"
             autocapitalize="none" spellcheck="false" autofocus />

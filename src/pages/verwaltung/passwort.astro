@@ -13,6 +13,11 @@ if (!session.me) {
   return Astro.redirect(`/anmelden?next=${next}`, 303);
 }
 
+// Admins share this page but have no club area (§5.11).
+const home = session.me.is_admin
+  ? { href: '/admin', label: 'Admin' }
+  : { href: '/verwaltung', label: 'Vereinsbereich' };
+
 const client = api(Astro);
 const site = await siteData(client);
 const loadError = site.error;
@@ -58,7 +63,7 @@ const fields = error ? fieldMessages(error) : {};
 {loadError || !site.instance ? <ErrorView error={loadError ?? { status: 500, error: 'internal' }} /> : (
 <Base title="Passwort ändern" site={site.instance.name} theme={site.theme}>
   <div class="hero small"><div class="wrap">
-    <p class="kicker"><a href="/verwaltung">Vereinsbereich</a></p>
+    <p class="kicker"><a href={home.href}>{home.label}</a></p>
     <h1>Passwort ändern</h1>
   </div></div>
   <div class="wrap section">
@@ -94,7 +99,7 @@ const fields = error ? fieldMessages(error) : {};
 
       <div class="form-actions">
         <button class="btn" type="submit">Passwort ändern</button>
-        <a class="btn ghost" href="/verwaltung">Zurück</a>
+        <a class="btn ghost" href={home.href}>Zurück</a>
       </div>
     </form>
   </div>

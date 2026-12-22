@@ -36,6 +36,7 @@ backend spec wins and this document is fixed.
 | 2026-12-19 | S2: Map island (MapLibre GL) built — `MapIsland` on `/` and `/termine` (filter-aware), `MapPicker` on `/verwaltung/profil`. Clusters, popups, keyboard operable, no-JS fallback. Minimal same-origin basemap (PMTiles deferred to S7, UQ-02). Spec §5.15 detailed. UI-AC14. |
 | 2026-12-21 | S8: Feed import (§5.16) specified and built against backend §5.15.6 (source setup, preview, activation, review queue). Routes `/verwaltung/feeds…`; flash cookie of §2.2 implemented; longer timeout for the preview call (§2.1); field codes of backend §5.15.6 in the error map. UI-AC32–UI-AC36. |
 | 2026-12-22 | S8: "Fetch now" on an active feed source (§5.16), as the backend now has the poll worker and `POST …/poll`; UQ-10 reduced to the pause route; the feed pages are mapped to the backend `[web]` keys `feed_source` and `feed_review` (§4). UI-AC37. |
+| 2026-12-22 | Admin sessions (§5.8, §5.11, §5.13): login leads admins to `/admin`, the header offers the admin area and logout, the club area sends admins to `/admin`; `next` is honoured after the login POST and checked more strictly. UI-AC38. |
 
 ### 0.3 Open questions
 
@@ -306,13 +307,18 @@ JS, states. `TODO` marks parts to detail in the page's slice.
 - `/anmelden` (GET): login form with email and password. Supports `?next=`
   for post-login redirect (validated as same-origin relative path).
 - `/anmelden` (POST): calls `POST /api/v1/auth/login`; on success relays
-  `Set-Cookie` and `303` to `next` or `/verwaltung`. Errors:
+  `Set-Cookie` and `303` to `next`, else to `/admin` for admins (`is_admin`)
+  and `/verwaltung` for everyone else. `next` comes from the hidden form
+  field and is honoured only if it resolves to a path of this site. A
+  visitor who is already signed in gets the same `303` from the GET. Errors:
   `invalid_credentials`, `email_not_verified`, `rate_limited` (with
   `Retry-After` in words) — re-renders form with error summary.
 - `POST /abmelden`: calls `POST /api/v1/auth/logout`, relays `Set-Cookie`,
   `303` to `/`.
-- The header shows "Anmelden" or the club name + "Abmelden" (form button),
-  based on `GET /api/v1/auth/me` — only called when a session cookie is
+- The header shows "Anmelden" when signed out. When signed in it shows
+  "Abmelden" (form button) after a link to the own area: the club name
+  (`/verwaltung`) or, for admins, "Admin" (`/admin`; admin accounts have no
+  club). The state is based on `GET /api/v1/auth/me` — only called when a session cookie is
   present, so anonymous page views cost no extra call. Implemented in
   `src/lib/auth.ts` (`resolveSession`) and `src/layouts/Base.astro`.
 
@@ -365,7 +371,10 @@ Operators can use the UI flag to hide the registration section entirely
 ### 5.11 Club area `/verwaltung…`
 
 All pages require a session (`GET /api/v1/auth/me` via `resolveSession`);
-unauthenticated requests get `303` to `/anmelden?next=<path>`.
+unauthenticated requests get `303` to `/anmelden?next=<path>`. Admin accounts
+have no club (the backend answers `403` on club endpoints, backend §5.10.3):
+they get `303` to `/admin` from every `/verwaltung…` page except
+`/verwaltung/passwort`, which works for any account (`src/middleware.ts`).
 
 - `/verwaltung` (overview): club status (pending / active / rejected /
   suspended with reason — read-only notice), quick links to all sections,
@@ -409,7 +418,7 @@ non-admins get a 403 page.
 - `/admin` (overview): lists pending club registrations (`GET
   /api/v1/admin/clubs?status=pending`) with name, slug, category, locality,
   registration date and email verification state. Links to the club detail
-  page and to `/admin/vereine` for the full list.
+  page, to `/admin/vereine` for the full list and to `/verwaltung/passwort`.
 - `/admin/vereine` (club list): all clubs with status filter tabs (Alle, In
   Prüfung, Aktiv, Gesperrt, Abgelehnt, Gelöscht). `GET /api/v1/admin/clubs`
   with the `status` query parameter. Paged. Each row links to the detail
@@ -723,6 +732,7 @@ Each criterion has a Playwright test (e2e, seeded backend) or a Vitest test
 | UI-AC36 | Activation requires an explicit choice for existing items, and an active source shows no activation form | e2e no-JS | S8 ✅ |
 | UI-AC37 | An active source can be fetched at once without JS and new items reach the review queue; a second fetch within a minute shows the waiting time; a source that is not active has no such button | e2e no-JS | S8 ✅ |
 | UI-AC27 | Admin can approve, reject, suspend and unsuspend clubs and resolve reports | e2e | S6 |
+| UI-AC38 | An admin lands on `/admin` after login and when visiting `/anmelden` while signed in; the header offers the admin link and logout; club pages send the admin to `/admin`, the password page stays usable; `next` is followed only within this site | e2e no-JS + unit | S6 ✅ |
 
 ## 9. Tests
 
