@@ -15,6 +15,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   club_suspended: 'Dieser Verein ist vorübergehend gesperrt.',
   email_not_verified: 'Bitte bestätige zuerst deine E-Mail-Adresse.',
   not_found: 'Das wurde nicht gefunden.',
+  inbox_item_not_found: 'Diese Nachricht gibt es nicht mehr.',
+  reply_not_allowed: 'Auf diese Nachricht kann nicht öffentlich geantwortet werden.',
   invalid_state: 'Das ist im aktuellen Zustand nicht möglich.',
   gone: 'Das wurde gelöscht.',
   payload_too_large: 'Die Eingabe ist zu groß.',

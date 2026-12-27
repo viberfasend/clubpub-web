@@ -128,6 +128,11 @@ const statusLabels: Record<string, string> = {
             <p>Alle deine Daten als JSON herunterladen (Konto, Profil, Termine, Mitteilungen).</p>
             <p><a class="btn ghost" href="/api/v1/me/export" download>Daten exportieren</a></p>
           </section>
+
+          <section class="danger-zone" aria-labelledby="danger-zone">
+            <h2 id="danger-zone">Verein löschen</h2>
+            <p>Endgültiges Löschen des Vereins und des Kontos. <a href="/verwaltung/loeschen">Verein löschen …</a></p>
+          </section>
         </>
       )}
     </div>
@@ -146,4 +151,7 @@ const statusLabels: Record<string, string> = {
   .next-events { margin-block-start: 2rem; }
   .event-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 1rem; }
   .export { margin-block-start: 2rem; }
+  .danger-zone { margin-block-start: 2rem; padding: 1rem 1.25rem; border: 2px solid var(--stamp); }
+  .danger-zone h2 { margin-block-start: 0; color: var(--stamp); }
+  .danger-zone p { margin-block-end: 0; }
 </style>

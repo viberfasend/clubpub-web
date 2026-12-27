@@ -4,7 +4,7 @@
 // from `openapi.json`, and request bodies are untyped there. Shapes follow
 // backend spec §5.9.1, §5.10.3 and §5.10.5. Remove entries as the backend
 // document gains them.
-import type { components } from './schema';
+import type { components, paths } from './schema';
 
 type Schemas = components['schemas'];
 
@@ -65,6 +65,7 @@ interface PathItem<Op> {
 type Slug = { slug: string };
 type Uuid = { uuid: string };
 type Id = { id: string };
+type InboxId = { id: number };
 
 /** Path item with a `POST` operation (the admin actions). */
 interface PostPathItem<Op> {
@@ -236,6 +237,34 @@ export interface ExtraPaths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/me/inbox/{id}/reply': PostPathItem<{
+    parameters: { query?: never; header?: never; path: InboxId; cookie?: never };
+    requestBody: { content: { 'application/json': Schemas['NoteInput'] } };
+    responses: {
+      201: Json<Schemas['NoteOwn']>;
+      400: Json<ErrorBody>;
+      401: Json<ErrorBody>;
+      403: Json<ErrorBody>;
+      404: Json<ErrorBody>;
+      409: Json<ErrorBody>;
+      422: Json<ErrorBody>;
+    };
+  }>;
+  // The document has GET and PATCH; DELETE (club self-deletion, backend §5.11.5) is added here.
+  '/api/v1/me/club': Omit<paths['/api/v1/me/club'], 'delete'> & {
+    delete: {
+      parameters: { query?: never; header?: never; path?: never; cookie?: never };
+      requestBody: { content: { 'application/json': ClubDeleteInput } };
+      responses: {
+        202: { headers: { [name: string]: unknown }; content?: never };
+        400: Json<ErrorBody>;
+        401: Json<ErrorBody>;
+        403: Json<ErrorBody>;
+        404: Json<ErrorBody>;
+        422: Json<ErrorBody>;
+      };
+    };
+  };
   '/api/v1/auth/password/reset': {
     parameters: { query?: never; header?: never; path?: never; cookie?: never };
     get?: never;
@@ -309,6 +338,13 @@ export interface PasswordForgotInput {
 /** `PasswordResetInput` (backend §5.9): `{token, password}`. */
 export interface PasswordResetInput {
   token: string;
+  password: string;
+}
+
+/** Body of `DELETE /api/v1/me/club` (backend §5.10.3, §5.11.5): the club slug
+ *  and the account password, so the deletion is deliberate. `202` on success. */
+export interface ClubDeleteInput {
+  slug: string;
   password: string;
 }
 

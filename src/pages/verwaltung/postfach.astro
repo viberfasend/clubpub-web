@@ -7,6 +7,7 @@ import Pagination from '../../components/Pagination.astro';
 import { api, load, siteData } from '../../lib/load';
 import { resolveSession } from '../../lib/auth';
 import { instantTime } from '../../lib/format';
+import { takeFlash } from '../../lib/flash';
 
 const session = await resolveSession(Astro);
 if (!session.me) {
@@ -27,6 +28,7 @@ const [site, inbox] = await Promise.all([
 ]);
 
 const error = site.error ?? inbox.error;
+const flash = error ? undefined : takeFlash(Astro.cookies);
 ---
 {error || !site.instance || !inbox.data ? <ErrorView error={error ?? { status: 500, error: 'internal' }} /> : (
   <Base title="Postfach" site={site.instance.name} theme={site.theme}>
@@ -35,6 +37,7 @@ const error = site.error ?? inbox.error;
       <h1>Postfach</h1>
     </div></div>
     <div class="wrap section">
+      {flash && <p class="flash" role="status">{flash}</p>}
       <div class="section-head">
         <nav class="filter-tabs" aria-label="Filter">
           <a href="/verwaltung/postfach" aria-current={!unread ? 'page' : undefined}>Alle</a>
@@ -76,6 +79,9 @@ const error = site.error ?? inbox.error;
                     {item.read ? 'Als ungelesen markieren' : 'Als gelesen markieren'}
                   </button>
                 </form>
+                {!item.private && (
+                  <a class="btn ghost small" href={`/verwaltung/postfach/${item.id}/antworten`}>Antworten</a>
+                )}
                 {item.object_url && (
                   <a class="btn ghost small" href={item.object_url} rel="noopener noreferrer" target="_blank">
                     Im Fediverse öffnen
@@ -117,6 +123,7 @@ const error = site.error ?? inbox.error;
   .private-badge { font: 500 0.6875rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; padding: 0.15rem 0.5rem; border: 1px solid var(--muted); color: var(--muted); }
   .inbox-content { font-size: 1rem; }
   .in_reply_to { font-size: 0.875rem; margin: 0; }
+  .flash { margin: 0 0 1.5rem; padding: 0.75rem 1rem; background: var(--card); border: 2px solid var(--edge); border-inline-start: 0.6rem solid var(--sign); font-weight: 600; }
   .inbox-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
   .action-form { margin: 0; display: inline; }
   .btn.small { min-block-size: 2rem; padding: 0.25rem 0.75rem; font-size: 0.875rem; }

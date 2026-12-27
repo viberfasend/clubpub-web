@@ -41,9 +41,12 @@ const error = site.error ?? notes.error;
               <div class="note-content prose" set:html={n.content_html} />
               <div class="note-meta">
                 <time datetime={n.published}>{instantDay(n.published, site.zone)}</time>
-                <form method="post" action={`/verwaltung/mitteilungen/${n.uuid}/loeschen`} class="delete-form">
-                  <button type="submit" class="btn ghost small">Löschen</button>
-                </form>
+                <span class="note-actions">
+                  <a class="btn ghost small" href={`/verwaltung/mitteilungen/${n.uuid}`}>Bearbeiten</a>
+                  <form method="post" action={`/verwaltung/mitteilungen/${n.uuid}/loeschen`} class="delete-form">
+                    <button type="submit" class="btn ghost small">Löschen</button>
+                  </form>
+                </span>
               </div>
             </li>
           ))}
@@ -58,6 +61,7 @@ const error = site.error ?? notes.error;
   .note-row { display: grid; gap: 0.75rem; }
   .note-content { font-size: 1rem; }
   .note-meta { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: 0.875rem; color: var(--muted); }
-  .delete-form { margin: 0; }
+  .note-actions { display: flex; align-items: center; gap: 0.5rem; }
+  .delete-form { margin: 0; display: inline; }
   .btn.small { min-block-size: 2rem; padding: 0.25rem 0.75rem; font-size: 0.875rem; }
 </style>

@@ -43,6 +43,8 @@ backend spec wins and this document is fixed.
 | 2026-12-22 | S6: admin pages for the federation APIs of backend §5.10.3: domain blocks, host health, audit log, and counts on `/admin` (§4, §5.13). UI-AC39. |
 | 2026-12-22 | S8: pause an active feed source (§5.16, backend §5.15.6); resumed with the activation form. UQ-10 closed. UI-AC42. |
 | 2026-12-22 | S7: self-hosted PMTiles basemap for the map island — Saarland extract from Geofabrik OSM via tippecanoe (`scripts/build-basemap.sh`), Noto Sans glyph PBFs (OFL), light/dark `--map-*` tokens, OSM attribution (ADR 0002). UQ-02 closed. UI-AC10, UI-AC14. |
+| 2026-12-27 | Inbox documented (§4, §5.11): the postfach pages built on 2026-12-22 are now in the spec — list with unread filter, mark read/unread, delete. Replying to a public inbox item via `POST /api/v1/me/inbox/{id}/reply` (backend §5.5.2, AC-40) on `/verwaltung/postfach/{id}/antworten`; private items cannot be answered (`409 reply_not_allowed`). UI-AC43. |
+| 2026-12-27 | Club area (§5.11): edit an announcement on `/verwaltung/mitteilungen/{uuid}` (`PATCH /api/v1/me/notes/{uuid}`, backend §5.10.3) — UI-AC44; delete the own club on `/verwaltung/loeschen` with no-JS confirm steps (`DELETE /api/v1/me/club`, backend §5.11.5) — UI-AC45. |
 
 ### 0.3 Open questions
 
@@ -213,7 +215,9 @@ only place where UI paths are written down in code (`src/lib/routes.ts`).
 | `/verwaltung` | – | Club area overview §5.11 | S4 ✅ |
 | `/verwaltung/profil` | – | Club profile §5.11 | S4 ✅ |
 | `/verwaltung/termine`, `/neu`, `/{uuid}` | – | Club events §5.11 | S4 ✅ |
-| `/verwaltung/mitteilungen`, `/neu`, `/{uuid}/loeschen` | – | Club announcements §5.11 | S4 ✅ |
+| `/verwaltung/mitteilungen`, `/neu`, `/{uuid}`, `/{uuid}/loeschen` | – | Club announcements §5.11 | S4 ✅ |
+| `/verwaltung/postfach`, `/{id}/lesen`, `/{id}/loeschen`, `/{id}/antworten` | – | Inbox (postfach) §5.11 | S4 ✅ |
+| `/verwaltung/loeschen` | – | Delete own club §5.11 | S4 ✅ |
 | `/verwaltung/passwort` | – | Password change §5.11 | S4 ✅ |
 | `/verwaltung/email` | – | Email change §5.11 | S4 ✅ |
 | `/verwaltung/feeds`, `/neu`, `/{id}`, `/{id}/bearbeiten` | `feed_source` (`/{id}`) | Feed sources §5.16 | S8 ✅ |
@@ -424,6 +428,25 @@ they get `303` to `/admin` from every `/verwaltung…` page except
   characters). POST calls `POST /api/v1/me/notes`.
 - `/verwaltung/mitteilungen/{uuid}/loeschen` (POST): calls
   `DELETE /api/v1/me/notes/{uuid}`, `303` back to list.
+- `/verwaltung/mitteilungen/{uuid}` (GET+POST): edit an announcement (max 500
+  characters). POST calls `PATCH /api/v1/me/notes/{uuid}`; success `303` to
+  the list, validation errors re-render at the field.
+- `/verwaltung/postfach` (GET): inbox of Fediverse messages (mentions and
+  replies to own objects), `?unread=true` filter, paging. Each item shows
+  author, time and content, links to the object in the Fediverse, and offers
+  mark read/unread (POST `…/{id}/lesen`) and delete (POST `…/{id}/loeschen`).
+- `/verwaltung/postfach/{id}/antworten` (GET+POST): answer a public inbox
+  item with a public note — POST calls `POST /api/v1/me/inbox/{id}/reply`
+  (backend §5.5.2, max 500 characters). Private items show a notice instead
+  of the form: ClubPub notes are always public, so a private item cannot be
+  answered (`409 reply_not_allowed`). Success: flash message and `303` to the
+  postfach; the reply is listed under Mitteilungen.
+- `/verwaltung/loeschen` (GET+POST): delete the own club, irreversible
+  (backend §5.11.5). GET explains the consequences and links to the confirm
+  step (`?confirm=1`), which asks for the club slug and the password. POST
+  calls `DELETE /api/v1/me/club` with `{slug, password}`; `202` ends with `303`
+  to `/` and a flash message, wrong slug or password re-renders as field
+  errors.
 - `/verwaltung/passwort` (GET+POST): current + new + repeat password. POST
   calls `PUT /api/v1/me/password`; client-side checks that new == repeat.
   Success message notes that other sessions are revoked.
@@ -825,6 +848,9 @@ Each criterion has a Playwright test (e2e, seeded backend) or a Vitest test
 | UI-AC27 | Admin can approve, reject, suspend and unsuspend clubs and resolve reports | e2e | S6 |
 | UI-AC38 | An admin lands on `/admin` after login and when visiting `/anmelden` while signed in; the header offers the admin link and logout; club pages send the admin to `/admin`, the password page stays usable; `next` is followed only within this site | e2e no-JS + unit | S6 ✅ |
 | UI-AC39 | An admin adds and removes a domain block without JS, each after a confirmation step; host health and audit log are listed, `/admin` shows the counts; non-admins get 403, anonymous visitors are sent to login | e2e no-JS + unit | S6 ✅ |
+| UI-AC43 | A club answers a public inbox item without JS; the reply appears under Mitteilungen; a private item shows why it cannot be answered | e2e no-JS | S4 |
+| UI-AC44 | A club edits an announcement without JS; validation errors appear at the field | e2e no-JS | S4 |
+| UI-AC45 | A club deletes its own club without JS after a confirm step (slug + password); a wrong slug or password shows a field error; afterwards the old session no longer works | e2e no-JS | S4 |
 
 ## 9. Tests
 

@@ -78,6 +78,10 @@ code. Status: `[ ]` open, `[~]` in progress or partial, `[x]` done.
 - [x] `/verwaltung/mitteilungen` GET: list with delete – §5.11
 - [x] `/verwaltung/mitteilungen/neu` GET+POST: create announcement – §5.11
 - [x] `/verwaltung/mitteilungen/{uuid}/loeschen` POST: delete announcement – §5.11
+- [x] `/verwaltung/mitteilungen/{uuid}` GET+POST: edit announcement (`PATCH /api/v1/me/notes/{uuid}`, backend §5.10.3) – §5.11 (UI-AC44)
+- [x] `/verwaltung/postfach` inbox: list with unread filter, mark read/unread, delete – §5.11 (built 2026-12-22, spec added 2026-12-27)
+- [x] `/verwaltung/postfach/{id}/antworten` GET+POST: reply to a public inbox item (`POST /api/v1/me/inbox/{id}/reply`, backend §5.5.2, AC-40; private items refused with `409 reply_not_allowed`) – §5.11 (UI-AC43)
+- [x] `/verwaltung/loeschen` GET+POST: delete the own club with no-JS confirm steps (`DELETE /api/v1/me/club` `{slug, password}`, backend §5.11.5) – §5.11 (UI-AC45)
 - [x] `/verwaltung/passwort` GET+POST: change password – §5.11
 - [x] UI-AC18–UI-AC23 e2e tests (no-JS): login, club area flows – §8 (`e2e/club-area.spec.ts`)
 

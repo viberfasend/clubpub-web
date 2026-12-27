@@ -1,0 +1,137 @@
+---
+// Spec: §5.11 Answer a public inbox item (reply). GET: form. POST: reply via
+// backend `POST /api/v1/me/inbox/{id}/reply` (backend §5.5.2, AC-40).
+import Base from '../../../../layouts/Base.astro';
+import ErrorView from '../../../../components/ErrorView.astro';
+import { api, load, siteData } from '../../../../lib/load';
+import { backendFor, toApiError, unavailableError, type ApiError } from '../../../../lib/api';
+import { resolveSession } from '../../../../lib/auth';
+import { fieldMessages, errorMessage } from '../../../../lib/i18n/errors';
+import { setFlash } from '../../../../lib/flash';
+import { instantTime } from '../../../../lib/format';
+
+const session = await resolveSession(Astro);
+if (!session.me) {
+  const next = encodeURIComponent(Astro.url.pathname + Astro.url.search);
+  return Astro.redirect(`/anmelden?next=${next}`, 303);
+}
+
+const id = Number(Astro.params.id);
+if (!Number.isInteger(id) || id <= 0) {
+  return Astro.redirect('/verwaltung/postfach', 303);
+}
+
+const client = api(Astro);
+const [site, inbox] = await Promise.all([
+  siteData(client),
+  load(client.GET('/api/v1/me/inbox', { params: { query: { per_page: 100 } } })),
+]);
+
+const loadError = site.error ?? inbox.error;
+const item = inbox.data?.items.find((i) => i.id === id);
+
+let error: ApiError | undefined;
+let content = '';
+
+if (Astro.request.method === 'POST' && item && !item.private) {
+  const form = await Astro.request.formData();
+  content = String(form.get('content') ?? '').trim();
+
+  const backend = backendFor(Astro);
+  try {
+    const { data, error: apiErr, response } = await backend.api.POST('/api/v1/me/inbox/{id}/reply', {
+      params: { path: { id } },
+      body: { content },
+    });
+    if (response.ok && data) {
+      setFlash(Astro.cookies, 'inbox_replied');
+      return Astro.redirect('/verwaltung/postfach', 303);
+    }
+    error = toApiError(response, apiErr);
+    if (error.status === 404) {
+      return Astro.redirect('/verwaltung/postfach', 303);
+    }
+    Astro.response.status = error.status;
+  } catch (e) {
+    error = unavailableError(e);
+    Astro.response.status = 503;
+  }
+}
+
+const fields = error ? fieldMessages(error) : {};
+---
+{loadError || !site.instance ? <ErrorView error={loadError ?? { status: 500, error: 'internal' }} /> : !item ? (
+  <Base title="Antworten" site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap">
+      <p class="kicker"><a href="/verwaltung/postfach">Postfach</a></p>
+      <h1>Antworten</h1>
+    </div></div>
+    <div class="wrap section">
+      <p class="panel">Diese Nachricht gibt es nicht mehr. <a href="/verwaltung/postfach">Zum Postfach</a></p>
+    </div>
+  </Base>
+) : item.private ? (
+  <Base title="Antworten nicht möglich" site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap">
+      <p class="kicker"><a href="/verwaltung/postfach">Postfach</a></p>
+      <h1>Antworten nicht möglich</h1>
+    </div></div>
+    <div class="wrap section">
+      <div class="panel notice">
+        <p>
+          Auf diese private Nachricht kann nicht geantwortet werden: Mitteilungen in
+          ClubPub sind immer öffentlich, eine Antwort würde die private Unterhaltung
+          öffentlich machen.
+        </p>
+        <p><a class="btn ghost" href="/verwaltung/postfach">Zurück zum Postfach</a></p>
+      </div>
+      <blockquote class="inbox-content prose" set:html={item.content_html} />
+    </div>
+  </Base>
+) : (
+  <Base title="Antworten" site={site.instance.name} theme={site.theme}>
+    <div class="hero small"><div class="wrap">
+      <p class="kicker"><a href="/verwaltung/postfach">Postfach</a></p>
+      <h1>Antworten</h1>
+      <p class="lead">
+        Antwort an <strong>{item.author.name ?? item.author.handle ?? 'Unbekannt'}</strong>
+        {item.author.handle && <span class="muted">@{item.author.handle}</span>}
+        · <time datetime={item.received_at}>{instantTime(item.received_at, site.zone)}</time>
+      </p>
+    </div></div>
+    <div class="wrap section">
+      <blockquote class="inbox-content prose" set:html={item.content_html} />
+      <form method="post" action={`/verwaltung/postfach/${item.id}/antworten`} class="note-form" novalidate>
+        {error && (
+          <div class="error-summary" role="alert">
+            <p class="error">{errorMessage(error)}</p>
+          </div>
+        )}
+        <label class="field">Deine Antwort
+          <textarea name="content" rows="5" required maxlength="500"
+            placeholder="Öffentliche Antwort im Fediverse …"
+            aria-invalid={fields.content ? 'true' : undefined}
+            aria-describedby={fields.content ? 'content-error' : 'content-hint'}
+          >{content}</textarea>
+          <span class="hint" id="content-hint">Maximal 500 Zeichen. Die Antwort ist öffentlich und wird im Fediverse verbreitet.</span>
+          {fields.content && <span class="field-error" id="content-error">{fields.content}</span>}
+        </label>
+        <div class="form-actions">
+          <button class="btn" type="submit">Antwort veröffentlichen</button>
+          <a class="btn ghost" href="/verwaltung/postfach">Abbrechen</a>
+        </div>
+      </form>
+    </div>
+  </Base>
+)}
+<style>
+  .notice { max-inline-size: 68ch; }
+  .notice p { margin: 0 0 1rem; }
+  .inbox-content { font-size: 1rem; margin-block-end: 1.5rem; padding: 0.75rem 1rem; background: var(--card); border: 2px solid var(--edge); max-inline-size: 68ch; }
+  .note-form { display: grid; gap: 1.5rem; max-inline-size: 42rem; }
+  .hint { font: 400 0.8125rem var(--body); text-transform: none; letter-spacing: 0; color: var(--muted); }
+  .field-error { font: 600 0.875rem var(--body); text-transform: none; letter-spacing: 0; color: var(--stamp); }
+  .error-summary { display: grid; gap: 0.5rem; }
+  .form-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+  textarea { min-block-size: 8rem; inline-size: 100%; padding: 0.45rem 0.75rem; font: 400 1rem var(--body); color: var(--ink); background: var(--card); border: 2px solid var(--edge); border-radius: 0; resize: vertical; }
+</style>
