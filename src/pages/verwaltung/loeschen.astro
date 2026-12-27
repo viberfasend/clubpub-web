@@ -1,0 +1,126 @@
+---
+// Spec: §5.11 Delete the own club, irreversible. GET: explanation and confirm
+// step (`?confirm=1`). POST: `DELETE /api/v1/me/club` (backend §5.11.5).
+import Base from '../../layouts/Base.astro';
+import ErrorView from '../../components/ErrorView.astro';
+import { api, load, siteData } from '../../lib/load';
+import { backendFor, toApiError, unavailableError, type ApiError } from '../../lib/api';
+import { resolveSession } from '../../lib/auth';
+import { fieldMessages, errorMessage } from '../../lib/i18n/errors';
+import { setFlash } from '../../lib/flash';
+
+const session = await resolveSession(Astro);
+if (!session.me) {
+  const next = encodeURIComponent(Astro.url.pathname + Astro.url.search);
+  return Astro.redirect(`/anmelden?next=${next}`, 303);
+}
+
+const confirm = Astro.url.searchParams.get('confirm') === '1';
+
+const client = api(Astro);
+const [site, club] = await Promise.all([
+  siteData(client),
+  load(client.GET('/api/v1/me/club')),
+]);
+
+const loadError = site.error ?? club.error;
+const slug = club.data?.slug ?? '';
+
+let error: ApiError | undefined;
+let slugInput = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  slugInput = String(form.get('slug') ?? '').trim();
+  const password = String(form.get('password') ?? '');
+
+  const backend = backendFor(Astro);
+  try {
+    const { response } = await backend.api.DELETE('/api/v1/me/club', {
+      body: { slug: slugInput, password },
+    });
+    if (response.status === 202) {
+      setFlash(Astro.cookies, 'club_deleted');
+      return Astro.redirect('/', 303);
+    }
+    error = toApiError(response, null);
+    if (error.error === 'unauthenticated') return Astro.redirect('/anmelden', 303);
+    Astro.response.status = error.status;
+  } catch (e) {
+    error = unavailableError(e);
+    Astro.response.status = 503;
+  }
+}
+
+const fields: Record<string, string> = error ? fieldMessages(error) : {};
+if (error?.error === 'invalid_credentials') fields.password = 'Das Passwort ist falsch.';
+if (error && !fields.slug && slugInput && slugInput !== slug) fields.slug = 'Die Kurzbezeichnung stimmt nicht.';
+---
+{loadError || !site.instance ? <ErrorView error={loadError ?? { status: 500, error: 'internal' }} /> : (
+<Base title="Verein löschen" site={site.instance.name} theme={site.theme}>
+  <div class="hero small"><div class="wrap">
+    <p class="kicker"><a href="/verwaltung">Vereinsbereich</a></p>
+    <h1>Verein löschen</h1>
+  </div></div>
+  <div class="wrap section">
+    {confirm ? (
+      <form method="post" action="/verwaltung/loeschen" class="delete-form" novalidate>
+        {error && (
+          <div class="error-summary" role="alert">
+            <p class="error">{errorMessage(error)}</p>
+          </div>
+        )}
+        <div class="panel danger-box">
+          <p>
+            Das Löschen ist <strong>endgültig</strong>. Verein, Termine, Mitteilungen,
+            Follower, Postfach, Feeds und das Konto werden gelöscht; die Kurzbezeichnung
+            „{slug}“ bleibt reserviert. Lade vorher den Datenexport herunter, wenn du
+            etwas behalten möchtest.
+          </p>
+        </div>
+        <label class="field">Kurzbezeichnung des Vereins
+          <input type="text" name="slug" value={slugInput} required autocomplete="off" placeholder={slug}
+            aria-invalid={fields.slug ? 'true' : undefined}
+            aria-describedby={fields.slug ? 'slug-error' : 'slug-hint'} />
+          <span class="hint" id="slug-hint">Tippe zur Bestätigung: {slug}</span>
+          {fields.slug && <span class="field-error" id="slug-error">{fields.slug}</span>}
+        </label>
+        <label class="field">Passwort
+          <input type="password" name="password" required autocomplete="current-password"
+            aria-invalid={fields.password ? 'true' : undefined}
+            aria-describedby={fields.password ? 'password-error' : undefined} />
+          {fields.password && <span class="field-error" id="password-error">{fields.password}</span>}
+        </label>
+        <div class="form-actions">
+          <button class="btn danger" type="submit">Verein endgültig löschen</button>
+          <a class="btn ghost" href="/verwaltung">Abbrechen</a>
+        </div>
+      </form>
+    ) : (
+      <div class="panel danger-box">
+        <h2>Was passiert beim Löschen?</h2>
+        <p>
+          Der Verein <strong>{club.data?.name ?? slug}</strong> wird endgültig gelöscht:
+          Profil, Termine, Mitteilungen, Follower, Postfach, Feeds und das Zugangskonto.
+          Die Kurzbezeichnung „{slug}“ bleibt reserviert und kann nicht neu vergeben werden.
+        </p>
+        <p>
+          <a class="btn ghost" href="/api/v1/me/export" download>Daten vorher exportieren</a>
+        </p>
+        <p><a class="btn danger" href="/verwaltung/loeschen?confirm=1">Verein löschen …</a></p>
+      </div>
+    )}
+  </div>
+</Base>
+)}
+<style>
+  .danger-box { max-inline-size: 42rem; }
+  .danger-box h2 { margin-block-start: 0; }
+  .danger-box p { margin-block-end: 1rem; }
+  .delete-form { display: grid; gap: 1.5rem; max-inline-size: 34rem; }
+  .hint { font: 400 0.8125rem var(--body); text-transform: none; letter-spacing: 0; color: var(--muted); }
+  .field-error { font: 600 0.875rem var(--body); text-transform: none; letter-spacing: 0; color: var(--stamp); }
+  .error-summary { display: grid; gap: 0.5rem; }
+  .form-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+  .btn.danger { background: var(--stamp); color: var(--paper); border-color: var(--stamp); }
+</style>

@@ -8,7 +8,7 @@ const BACKEND_ERROR_CODES = [
   'malformed_json', 'unknown_field', 'invalid_parameter',
   'unauthenticated', 'invalid_credentials',
   'forbidden', 'csrf_failed', 'registration_closed', 'club_suspended', 'email_not_verified',
-  'not_found', 'invalid_state', 'gone', 'payload_too_large',
+  'not_found', 'inbox_item_not_found', 'reply_not_allowed', 'invalid_state', 'gone', 'payload_too_large',
   'validation_failed', 'invalid_token', 'token_expired',
   'rate_limited', 'pending_limit_reached', 'internal',
 ];

@@ -122,6 +122,49 @@ test('UI-AC21 club creates and deletes an announcement without JS @nojs', async 
   await expect(page.getByText('E2E Testmitteilung')).not.toBeVisible();
 });
 
+test('UI-AC44 club edits an announcement without JS @nojs', async ({ page }) => {
+  await login(page);
+  await page.goto('/verwaltung/mitteilungen/neu');
+  await page.getByLabel('Mitteilung').fill('E2E Mitteilung vorher');
+  await page.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(page).toHaveURL('/verwaltung/mitteilungen');
+
+  const row = page.locator('.note-row', { hasText: 'E2E Mitteilung vorher' });
+  await row.getByRole('link', { name: 'Bearbeiten' }).click();
+  await expect(page).toHaveURL(/\/verwaltung\/mitteilungen\/[0-9a-f-]+/);
+  await page.getByLabel('Mitteilung').fill('E2E Mitteilung nachher');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page).toHaveURL('/verwaltung/mitteilungen');
+  await expect(page.getByText('E2E Mitteilung nachher')).toBeVisible();
+
+  // Validation error at the field: empty content is refused
+  const row2 = page.locator('.note-row', { hasText: 'E2E Mitteilung nachher' });
+  await row2.getByRole('link', { name: 'Bearbeiten' }).click();
+  await page.getByLabel('Mitteilung').fill('');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+
+  // Cleanup
+  await page.goto('/verwaltung/mitteilungen');
+  await page.locator('.note-row', { hasText: 'E2E Mitteilung nachher' }).getByRole('button', { name: 'Löschen' }).click();
+  await expect(page.getByText('E2E Mitteilung nachher')).not.toBeVisible();
+});
+
+test('UI-AC45 wrong slug or password shows field errors and keeps the club @nojs', async ({ page }) => {
+  await login(page);
+  await page.goto('/verwaltung/loeschen?confirm=1');
+  await page.getByLabel('Kurzbezeichnung des Vereins').fill('falsch');
+  await page.getByLabel('Passwort', { exact: true }).fill('wrong-password');
+  await page.getByRole('button', { name: 'Verein endgültig löschen' }).click();
+  await expect(page).toHaveURL(/\/verwaltung\/loeschen/);
+  await expect(page.getByRole('alert')).toBeVisible();
+  // The club area still works: the club was not deleted
+  await page.goto('/verwaltung');
+  await expect(page.getByRole('heading', { name: /Vereinsbereich|Chor/i })).toBeVisible();
+});
+
+test.fixme('UI-AC45 club deletes its own club after the confirm step (needs a dedicated seed club; deleting the shared seed club breaks other tests)', () => {});
+
 test('UI-AC22 club edits its profile without JS @nojs', async ({ page }) => {
   await login(page);
   await page.goto('/verwaltung/profil');

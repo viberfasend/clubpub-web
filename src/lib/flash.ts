@@ -17,6 +17,7 @@ export const FLASH_MESSAGES = {
   item_approved: 'Entwurf freigegeben, aber noch nicht veröffentlicht.',
   item_published: 'Veröffentlicht.',
   item_ignored: 'Eintrag ignoriert.',
+  inbox_replied: 'Antwort veröffentlicht. Sie erscheint auch unter Mitteilungen.',
   club_suspended: 'Der Verein wurde gesperrt.',
   club_unsuspended: 'Die Sperre wurde aufgehoben.',
   club_deleted: 'Der Verein wurde gelöscht.',
